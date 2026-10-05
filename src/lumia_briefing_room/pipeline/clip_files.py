@@ -159,6 +159,11 @@ def load_metas(meta_dir: Path) -> list[tuple[str, dict]]:
     return items
 
 
+def unlinked_videos(meta_dirs: Sequence[Path], roots: Iterable[Path]) -> list[Path]:
+    """어떤 클립 정보와도 안 이어지는 영상의 경로만(지문은 계산하지 않는다)."""
+    return link_all([(d, load_metas(d)) for d in meta_dirs], roots).unlinked
+
+
 def unknown_videos(meta_dirs: Sequence[Path], roots: Iterable[Path]) -> list[UnknownVideo]:
     """어떤 클립 정보와도 안 이어지는 영상(OBS 녹화 등). ID 는 내용 지문(`x_<지문>`)이라 옮겨도 같고, 같은 내용의 복사본은 `~<해시>` 로 구분한다."""
     result = link_all([(d, load_metas(d)) for d in meta_dirs], roots)

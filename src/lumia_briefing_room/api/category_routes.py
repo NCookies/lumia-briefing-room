@@ -8,7 +8,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 
-from lumia_briefing_room.api.clip_index import light_index, locate_clip, norm
+from lumia_briefing_room.api.clip_index import locate_clip, newest_clip_ids
 from lumia_briefing_room.config import ARCHIVE_FOLDER, AUTO_ARCHIVE_FOLDER, Config
 from lumia_briefing_room.pipeline import categories as cats
 from lumia_briefing_room.pipeline.cleanup_registry import registry as cleanup_preview_registry
@@ -48,17 +48,16 @@ def register_category_routes(app: FastAPI, *, lock, current_config: Callable[[],
         with lock:
             for name in (ARCHIVE_FOLDER, AUTO_ARCHIVE_FOLDER):
                 (root / name).mkdir(parents=True, exist_ok=True)
-            index = light_index(cfg)
-            result = []
-            for name in cats.category_names(cfg):
-                folder = root / name
-                videos = list(walk_videos([folder])) if folder.is_dir() else []
-                known = [entry for v in videos if (entry := index.get(norm(v))) is not None]
-                newest = max(known, key=lambda entry: entry[1], default=None)
-                result.append({
+            names = cats.category_names(cfg)
+            videos_by_name = {n: list(walk_videos([root / n])) if (root / n).is_dir() else [] for n in names}
+            thumbnails = newest_clip_ids(cfg, videos_by_name)
+            result = [
+                {
                     "name": name, "auto": name == AUTO_ARCHIVE_FOLDER, "default": name == ARCHIVE_FOLDER,
-                    "clipCount": len(videos), "thumbnailClipId": newest[0] if newest else None,
-                })
+                    "clipCount": len(videos_by_name[name]), "thumbnailClipId": thumbnails[name],
+                }
+                for name in names
+            ]
         return {"enabled": True, "categories": result}
 
     @app.post("/api/categories", status_code=201)

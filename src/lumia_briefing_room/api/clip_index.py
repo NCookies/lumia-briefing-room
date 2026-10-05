@@ -8,7 +8,7 @@ from pathlib import Path
 from lumia_briefing_room.api.clips import ClipSummary, find_clip, scan_clips
 from lumia_briefing_room.api.unknown_clips import summary_of as summary_of_unknown
 from lumia_briefing_room.config import Config, discover_ffmpeg, resolve_paths
-from lumia_briefing_room.pipeline.clip_files import find_unknown, unknown_videos
+from lumia_briefing_room.pipeline.clip_files import content_fingerprint, find_unknown, unknown_videos, unlinked_videos
 
 
 def norm(path: Path) -> str:
@@ -30,20 +30,44 @@ def summaries_by_video(cfg: Config, only: set[str] | None = None) -> dict[str, C
     return found
 
 
-def light_index(cfg: Config) -> dict[str, tuple[str, float]]:
-    """영상 경로 → (클립 ID, 만든 시각). 앱 밖 영상의 길이·썸네일을 조사하지 않아 카테고리 목록처럼 ID 만 필요할 때 빠르다."""
+def newest_clip_ids(cfg: Config, videos_by_folder: dict[str, list[Path]]) -> dict[str, str | None]:
+    """폴더 이름 → 그 폴더에서 가장 최근 클립의 ID(없으면 None). 카테고리 대표 썸네일용.
+
+    정보 없는 영상(앱 밖·정보를 잃은 것)은 지문 계산이 영상을 읽는 일이라 폴더마다 가장 최근 하나만 계산한다."""
     resolved = resolve_paths(cfg.paths)
     libraries = (resolved.library_steam, resolved.library_vod)
-    found: dict[str, tuple[str, float]] = {}
+    known: dict[str, tuple[str, float]] = {}
     for library in libraries:
         for clip in scan_clips(library, resolved.clip_roots):
-            found[norm(clip.video)] = (clip.id, clip.created_at.timestamp())
-    for unknown in unknown_videos(libraries, resolved.clip_roots):
-        try:
-            found[norm(unknown.path)] = (unknown.id, unknown.path.stat().st_mtime)
-        except OSError:
-            continue
-    return found
+            known[norm(clip.video)] = (clip.id, clip.created_at.timestamp())
+    unlinked = {norm(p) for p in unlinked_videos(libraries, resolved.clip_roots)}
+    result: dict[str, str | None] = {}
+    for name, videos in videos_by_folder.items():
+        best: tuple[float, str | Path] | None = None
+        for video in videos:
+            key = norm(video)
+            if key in known:
+                clip_id, stamp = known[key]
+                candidate: tuple[float, str | Path] | None = (stamp, clip_id)
+            elif key in unlinked:
+                try:
+                    candidate = (video.stat().st_mtime, video)
+                except OSError:
+                    continue
+            else:
+                continue
+            if best is None or candidate[0] > best[0]:
+                best = candidate
+        if best is None:
+            result[name] = None
+        elif isinstance(best[1], Path):
+            try:
+                result[name] = f"x_{content_fingerprint(best[1])}"
+            except OSError:
+                result[name] = None
+        else:
+            result[name] = best[1]
+    return result
 
 
 def locate_clip(cfg: Config, clip_id: str) -> ClipSummary | None:
