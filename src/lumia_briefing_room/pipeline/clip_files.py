@@ -81,8 +81,8 @@ class LinkResult:
 def link_all(
     libraries: Sequence[tuple[Path, Sequence[tuple[str, dict]]]], roots: Iterable[Path]
 ) -> LinkResult:
-    """클립 정보(json)와 영상 파일을 잇는다. 순서: ① 영상 안 `clipUid` 태그 ② (태그 없는 영상만) 파일 이름 줄기 ③ (태그 없는 영상만) 정보에
-    기록된 지문(`videoFingerprint`, 크기가 같은 영상만 읽는다). 같은 ID 태그가 붙은 영상이 여럿이면 경로순 첫째는 원래 ID, 나머지는 `<ID>~<해시>`."""
+    """클립 정보(json)와 영상 파일을 잇는다. 순서: ① 영상 안 `clipUid` 태그 ② (태그 없는 영상만) 파일 이름 줄기 ③ (아직 안 이어진 영상) 정보에
+    기록된 지문(`videoFingerprint`, 크기가 같은 영상만 읽는다). ③ 은 정보를 잃은 태그 영상(`x_<지문>` 으로 보이던 것)에 새로 만든 정보도 잇는다. 같은 ID 태그가 붙은 영상이 여럿이면 경로순 첫째는 원래 ID, 나머지는 `<ID>~<해시>`."""
     roots = tuple(roots)
     videos: list[Path] = []
     seen: set[Path] = set()
@@ -130,7 +130,7 @@ def link_all(
             want_size, want_fp = meta.get("videoSizeBytes"), meta.get("videoFingerprint")
             if (meta_dir, clip_id) in primary or not want_fp or not isinstance(want_size, int):
                 continue
-            for path in untagged:
+            for path in videos:
                 if path in claimed:
                     continue
                 if path not in sizes:

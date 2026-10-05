@@ -116,6 +116,18 @@ def test_a_json_made_for_an_unknown_video_links_it_by_fingerprint(tmp_path):
     assert clip.id == f"x_{fp}" and clip.video == obs
 
 
+def test_a_json_made_for_an_orphan_tagged_video_links_it_by_fingerprint(tmp_path):
+    lib, root = tmp_path / "lib", tmp_path / "clips"
+    orphan = put_video(root / "복기" / "옛 클립.mp4", content=b"old clip" * 100, uid="GONE")
+    (u,) = cf.unknown_videos([lib], [root])
+    fp = cf.content_fingerprint(orphan)
+    put_meta(lib, u.id, memo="메모", videoFingerprint=fp, videoSizeBytes=orphan.stat().st_size)
+    assert cf.unknown_videos([lib], [root]) == []
+    (clip,) = scan_clips(lib, [root])
+    assert clip.id == u.id and clip.video == orphan
+    assert find_clip(lib, u.id, [root]).video == orphan
+
+
 def test_find_unknown_by_id(tmp_path):
     root = tmp_path / "clips"
     obs = put_video(root / "방송.mp4", content=b"obs" * 100)
