@@ -9,6 +9,7 @@ from lumia_briefing_room.api.clips import ClipSummary, find_clip, scan_clips
 from lumia_briefing_room.api.unknown_clips import summary_of as summary_of_unknown
 from lumia_briefing_room.config import Config, discover_ffmpeg, resolve_paths
 from lumia_briefing_room.pipeline.clip_files import content_fingerprint, find_unknown, unknown_videos, unlinked_videos
+from lumia_briefing_room.pipeline.path_cache import cache
 
 
 def norm(path: Path) -> str:
@@ -27,6 +28,7 @@ def summaries_by_video(cfg: Config, only: set[str] | None = None) -> dict[str, C
     for unknown in unknown_videos(libraries, resolved.clip_roots):
         if only is None or norm(unknown.path) in only:
             found[norm(unknown.path)] = summary_of_unknown(unknown, resolved.library_steam, ffmpeg)
+    cache.flush()
     return found
 
 
@@ -67,6 +69,7 @@ def newest_clip_ids(cfg: Config, videos_by_folder: dict[str, list[Path]]) -> dic
                 result[name] = None
         else:
             result[name] = best[1]
+    cache.flush()
     return result
 
 

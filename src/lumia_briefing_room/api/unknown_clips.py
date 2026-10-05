@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -14,11 +13,10 @@ from lumia_briefing_room.api.clips import ClipSummary
 from lumia_briefing_room.config import EncodeConfig
 from lumia_briefing_room.pipeline.clip import make_thumbnail
 from lumia_briefing_room.pipeline.clip_files import UnknownVideo, content_fingerprint
+from lumia_briefing_room.pipeline.path_cache import cache
 from lumia_briefing_room.video.vod import find_ffprobe, probe_video
 
 THUMBS = ".thumbs"
-_durations: dict[str, tuple[int, int, float]] = {}
-_lock = threading.Lock()
 
 
 def probe_duration(path: Path, ffmpeg: Path | None) -> float:
@@ -35,14 +33,12 @@ def duration_of(path: Path, ffmpeg: Path | None) -> float:
         stat = path.stat()
     except OSError:
         return 0.0
-    with _lock:
-        hit = _durations.get(str(path))
-    if hit and hit[0] == stat.st_size and hit[1] == stat.st_mtime_ns:
-        return hit[2]
+    hit, value = cache.get("dur", path, stat)
+    if hit:
+        return value
     value = probe_duration(path, ffmpeg)
     if value > 0:
-        with _lock:
-            _durations[str(path)] = (stat.st_size, stat.st_mtime_ns, value)
+        cache.put("dur", path, stat, value)
     return value
 
 

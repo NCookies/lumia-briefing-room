@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from lumia_briefing_room.config import resolve_paths
 from lumia_briefing_room.pipeline.clip_fingerprint import pending_fingerprints, store_fingerprint
 from lumia_briefing_room.pipeline.clip_uid import backfill_clip_uids
+from lumia_briefing_room.pipeline.path_cache import cache
 
 log = logging.getLogger("lumia_briefing_room.api.clip_uid_startup")
 
@@ -51,6 +52,7 @@ def record_legacy_fingerprints(app: FastAPI) -> int:
                     recorded += store_fingerprint(meta_path, video)
                 except Exception:
                     log.exception("영상 지문 기록 중 오류: %s", meta_path)
+    cache.flush()
     return recorded
 
 

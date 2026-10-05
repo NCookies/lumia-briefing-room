@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from lumia_briefing_room.pipeline.mp4_tags import read_clip_uid
+from lumia_briefing_room.pipeline.path_cache import cache
 from lumia_briefing_room.video_formats import VIDEO_EXTENSIONS
 
 TEMP_MARKERS = (".tmp.", ".replace.", ".trim.", ".part")
@@ -45,19 +46,18 @@ def _beside(meta_dir: Path) -> list[Path]:
     return sorted(p for p in meta_dir.glob("*.mp4") if p.is_file() and not is_temp_video(p.name))
 
 
-_fp_cache: dict[str, tuple[int, int, str]] = {}
-
-
 def content_fingerprint(path: Path) -> str:
-    """파일 크기 + 앞·뒤 1MiB 해시(영상 파일 분석의 `vodId` 와 같은 방식). 내용으로 식별하므로 옮기고 이름을 바꿔도 같다."""
+    """파일 크기 + 앞·뒤 1MiB 해시(영상 파일 분석의 `vodId` 와 같은 방식). 내용으로 식별하므로 옮기고 이름을 바꿔도 같다.
+
+    영상을 읽는 일이라 경로·크기·수정 시각으로 `path_cache` 에 기억한다."""
     from lumia_briefing_room.pipeline.vod_store import vod_id
 
     stat = path.stat()
-    hit = _fp_cache.get(str(path))
-    if hit and hit[0] == stat.st_size and hit[1] == stat.st_mtime_ns:
-        return hit[2]
+    hit, value = cache.get("fp", path, stat)
+    if hit:
+        return value
     value = vod_id(path)
-    _fp_cache[str(path)] = (stat.st_size, stat.st_mtime_ns, value)
+    cache.put("fp", path, stat, value)
     return value
 
 
@@ -142,6 +142,7 @@ def link_all(
                     primary[(meta_dir, clip_id)] = path
                     claimed.add(path)
                     break
+    cache.flush()
     return LinkResult(primary=primary, extras=extras, unlinked=[p for p in videos if p not in claimed])
 
 

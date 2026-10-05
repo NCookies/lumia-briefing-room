@@ -3,19 +3,18 @@
 탐색기에서 이름을 바꾸거나 다른 폴더로 옮겨도 영상 안의 ID 로 같은 클립을 알아보고 정보(제목·태그·라벨·게임)를 다시 잇는다.
 쓰기: `ffmpeg -c copy -metadata comment=lumia:clipUid=<ID>` — mp4 표준 `comment`(©cmt) 태그라 `-movflags use_metadata_tags` 없이 들어가고,
 자르기(`-map 0 -c copy`)와 복사·이름 바꾸기 뒤에도 남는다(사용자 정의 키는 그 옵션 없이는 조용히 버려진다).
-읽기: ffprobe 는 파일당 70ms 라 mp4 상위 박스를 훑어 `moov/udta/meta/ilst/©cmt` 만 읽는다(1ms). 결과는 경로·크기·수정 시각으로 캐시한다.
+읽기: ffprobe 는 파일당 70ms 라 mp4 상위 박스를 훑어 `moov/udta/meta/ilst/©cmt` 만 읽는다(1ms). 결과는 경로·크기·수정 시각으로 캐시한다(`path_cache`, 서버를 다시 켜도 남는다).
 """
 
 from __future__ import annotations
 
 import struct
-import threading
 from pathlib import Path
+
+from lumia_briefing_room.pipeline.path_cache import cache
 
 TAG_PREFIX = "lumia:clipUid="
 _MAX_MOOV = 64 * 1024 * 1024
-_cache: dict[str, tuple[int, int, str | None]] = {}
-_lock = threading.Lock()
 
 
 def uid_metadata_args(uid: str) -> list[str]:
@@ -97,12 +96,9 @@ def read_clip_uid(path: Path) -> str | None:
         stat = path.stat()
     except OSError:
         return None
-    key = str(path)
-    with _lock:
-        hit = _cache.get(key)
-    if hit and hit[0] == stat.st_size and hit[1] == stat.st_mtime_ns:
-        return hit[2]
+    hit, uid = cache.get("uid", path, stat)
+    if hit:
+        return uid
     uid = _parse_uid(path)
-    with _lock:
-        _cache[key] = (stat.st_size, stat.st_mtime_ns, uid)
+    cache.put("uid", path, stat, uid)
     return uid

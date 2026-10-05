@@ -69,6 +69,16 @@ def _per_test_local_appdata(tmp_path_factory, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _fresh_path_cache():
+    """경로별 조사 캐시(태그·지문·길이)를 테스트마다 비우고 파일 없이 메모리에만 둔다 - 앞 테스트의 결과가 새지 않게."""
+    from lumia_briefing_room.pipeline.path_cache import cache
+
+    cache.configure(None)
+    yield
+    cache.configure(None)
+
+
+@pytest.fixture(autouse=True)
 def _no_real_recycle_bin(monkeypatch):
     """`delete_helper.send_to_recycle_bin()` 이 실제 Windows 휴지통을 건드리지 않게 한다.
 

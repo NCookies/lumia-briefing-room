@@ -18,12 +18,17 @@ from lumia_briefing_room.api.app import create_app
 from lumia_briefing_room.api.clip_uid_startup import start_backfill_thread
 from lumia_briefing_room.api.static import find_frontend_dist, mount_static
 from lumia_briefing_room import startup
-from lumia_briefing_room.config import Config, load_config, resolve_config_path
+from lumia_briefing_room.config import Config, load_config, resolve_config_path, resolve_paths
+from lumia_briefing_room.pipeline.path_cache import cache as path_cache
 
 log = logging.getLogger("lumia_briefing_room.serve")
 
 
+PATH_CACHE_NAME = "path_cache.json"
+
+
 def build_app(cfg: Config, *, config_path: Path | None = None):
+    path_cache.configure(resolve_paths(cfg.paths).library_steam.parent / PATH_CACHE_NAME)
     app = create_app(cfg, config_path=config_path)
     start_backfill_thread(app)
     dist_dir = find_frontend_dist()
