@@ -15,6 +15,7 @@ from lumia_briefing_room.config import resolve_paths
 from lumia_briefing_room.pipeline.clip_fingerprint import pending_fingerprints, store_fingerprint
 from lumia_briefing_room.pipeline.clip_uid import backfill_clip_uids
 from lumia_briefing_room.pipeline.path_cache import cache
+from lumia_briefing_room.pipeline.vod_index_rebuild import rebuild_missing_indexes, remember_file_mtimes
 
 log = logging.getLogger("lumia_briefing_room.api.clip_uid_startup")
 
@@ -33,7 +34,24 @@ def backfill_clip_uids_locked(app: FastAPI) -> int:
     recorded = record_legacy_fingerprints(app)
     if recorded:
         log.info("태그 없는 옛 클립 %d개의 영상 지문을 기록했다", recorded)
+    restore_vod_indexes(app)
     return filled
+
+
+def restore_vod_indexes(app: FastAPI) -> None:
+    """색인을 잃은 영상 파일(다시보기)을 게임 기록으로 되살리고, 원본이 지워져도 날짜가 남게 파일 수정 시각을 색인에 적는다."""
+    resolved = resolve_paths(app.state.config.paths)
+    with app.state.lock:
+        try:
+            rebuilt = rebuild_missing_indexes(resolved.library_vod, resolved.games_vod)
+            remembered = remember_file_mtimes(resolved.library_vod)
+        except Exception:
+            log.exception("영상 파일 색인 복원 중 오류")
+            return
+    if rebuilt:
+        log.info("색인을 잃은 영상 %d개를 게임 기록으로 되살렸다: %s", len(rebuilt), ", ".join(rebuilt))
+    if remembered:
+        log.info("영상 %d개의 원본 수정 시각을 색인에 적었다", remembered)
 
 
 def record_legacy_fingerprints(app: FastAPI) -> int:

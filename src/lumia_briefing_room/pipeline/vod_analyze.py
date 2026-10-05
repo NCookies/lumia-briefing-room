@@ -289,7 +289,7 @@ def analyze_vod(
         index = {**index, "decodeDone": False, "analyzedSec": 0.0}
     index = {
         **index,
-        "id": vod, "path": str(video_path), "size": video_path.stat().st_size,
+        "id": vod, "path": str(video_path), "size": video_path.stat().st_size, "fileMtime": video_path.stat().st_mtime,
         "durationSec": info.duration_sec, "width": info.width, "height": info.height,
         "fps": info.fps, "creationTime": info.creation_time, "streamer": streamer, "status": "analyzing",
         "error": None, "errorKind": None,

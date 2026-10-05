@@ -30,7 +30,7 @@ from lumia_briefing_room.pipeline.game_files import GameNotFound, has_full_video
 from lumia_briefing_room.pipeline.reanalyze_game import ReanalyzeError
 from lumia_briefing_room.pipeline.vod_full_games import delete_vod_games
 from lumia_briefing_room.pipeline.vod_upgrade import UpgradeError, can_upgrade, upgrade_vod_games
-from lumia_briefing_room.pipeline.vod_dates import is_valid_iso_date, resolve_video_date
+from lumia_briefing_room.pipeline.vod_dates import is_valid_iso_date, resolve_video_date, source_mtime
 from lumia_briefing_room.pipeline.cleanup_registry import registry as cleanup_registry
 from lumia_briefing_room.pipeline.vod_store import cache_path, index_path, load_index, save_index, vod_id
 from lumia_briefing_room.video.vod import VideoInfo, find_ffprobe, probe_video
@@ -215,7 +215,7 @@ def register_vod_routes(
         video_date = resolve_video_date(
             override=cfg.vod.video_dates.get(vid),
             creation_time=creation_time,
-            mtime=stat.st_mtime if stat else None,
+            mtime=source_mtime(index, stat.st_mtime if stat else None),
         )
         return {
             "id": vid,

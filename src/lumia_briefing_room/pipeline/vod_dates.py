@@ -42,6 +42,14 @@ def resolve_video_date(*, override: str | None, creation_time: str | None, mtime
     return None
 
 
+def source_mtime(index: dict | None, live: float | None = None) -> float | None:
+    """영상 날짜 계산에 쓸 원본 수정 시각: 파일이 있으면 그 값(`live`), 지워졌으면 분석 때 색인에 적어 둔 `fileMtime`."""
+    if live is not None:
+        return live
+    value = (index or {}).get("fileMtime")
+    return float(value) if isinstance(value, (int, float)) else None
+
+
 def is_valid_iso_date(text: str) -> bool:
     if not _ISO_DATE.match(text or ""):
         return False
@@ -72,7 +80,7 @@ def make_vod_day_lookup(cfg):
         return resolve_video_date(
             override=cfg.vod.video_dates.get(vod_id),
             creation_time=(index or {}).get("creationTime"),
-            mtime=mtime,
+            mtime=source_mtime(index, mtime),
         )
 
     return day_of

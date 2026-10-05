@@ -30,7 +30,8 @@
 ```
 
 - `vodId` = 파일 크기 + 앞·뒤 1MiB 해시 앞 12자. **내용으로 식별**해 파일을 옮겨도 이어진다.
-- 색인 `libraryod\.vods\<vodId>.json`: 경로·크기·길이·해상도·fps·상태·게임 목록(시작·끝, 결과)·스트리머·`analysisVersion`.
+- 색인 `libraryod\.vods\<vodId>.json`: 경로·크기·원본 수정 시각(`fileMtime`)·길이·해상도·fps·상태·게임 목록(시작·끝, 결과)·스트리머·`analysisVersion`.
+- **색인을 잃어도 영상이 목록에서 빠지지 않는다**(`pipeline/vod_index_rebuild.py`, 앱이 켜질 때 한 번 - `api/clip_uid_startup.py`): 색인이 없는데 게임 기록(`game.json` 의 `vodId`·`vodFile`)이 남은 영상은 게임 기록으로 색인을 다시 만든다(경로·해상도·스트리머·게임 요약·클립 ID, `rebuiltFromGames`). 길이·크기·결과 이미지 경로는 모르니 비워 둔다. 이게 없으면 목록에서 영상이 빠져 화면이 ID 를 제목으로 보이고 이름·날짜를 못 고쳤다(2026-10-05 실사용). 원본이 지워져도 날짜가 남게 색인에 `fileMtime` 을 적는다(분석 때, 이전에 만든 색인은 시작 때 채움 - `vod_dates.source_mtime`).
 - 판독 캐시 `libraryod\.vods\<vodId>.states.jsonl.gz`(8시간 영상도 수백 KB). 필터·클립 설정을 바꿔도 재디코딩 없이 다시 계산한다.
 - 클립 메타데이터는 스팀 스키마에서 세션 필드 대신:
 
