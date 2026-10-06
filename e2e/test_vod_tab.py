@@ -92,3 +92,16 @@ def test_D06_remove_from_list_when_the_original_is_gone(world, launch, page):
     page.get_by_role("dialog").get_by_role("button", name=re.compile("삭제")).last.click()
     expect(page.get_by_text("방송B.mp4")).to_have_count(0)
     expect(page.get_by_text("방송A.mp4")).to_be_visible()
+
+
+def test_D07_delete_all_works_for_a_video_whose_index_was_lost(world, launch, page):
+    server, a, b = vod_world(world, launch)
+    (world.library_vod / ".vods" / f"{b}.json").unlink()
+    page.goto(server.url + "/#/vod")
+    head = page.get_by_text(b, exact=True).locator("xpath=ancestor::div[.//button[normalize-space()='전체 삭제']][1]")
+    head.get_by_role("button", name="전체 삭제").click()
+    page.get_by_role("dialog").get_by_role("button", name=re.compile("삭제")).last.click()
+    expect(page.locator(f'[data-game="vod_{b}_g01"]')).to_have_count(0)
+    expect(page.get_by_text(b, exact=True)).to_have_count(0)
+    assert not (world.vod_games / f"vod_{b}_g01").exists()
+    expect(page.locator(f'[data-game="vod_{a}_g01"]')).to_have_count(1)

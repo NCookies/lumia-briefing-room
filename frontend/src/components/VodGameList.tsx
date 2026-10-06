@@ -325,8 +325,8 @@ export function VodGameList({
       .then(reloadVods)
       .catch((e: Error) => setActionError(e.message))
 
-  const handleDeleteAll = (vod: Vod, name: string, totals: ReturnType<typeof vodTotals>) =>
-    requestDelete(vodDeleteAllMessage(name, totals.games, totals.autoClips, totals.clips), () => deleteVodClips(vod.id))
+  const handleDeleteAll = (vodId: string, name: string, totals: ReturnType<typeof vodTotals>) =>
+    requestDelete(vodDeleteAllMessage(name, totals.games, totals.autoClips, totals.clips), () => deleteVodClips(vodId))
 
   const handleRemoveVod = async (id: string, name: string, keptClips: number) => {
     const result = await ask({
@@ -477,7 +477,7 @@ export function VodGameList({
                     onCancel={() => vod && handleCancel(vod)}
                     onRenameStreamer={(name) => vod && handleRenameStreamer(vod, name)}
                     onEditDate={(date) => vod && handleEditVideoDate(vod, date)}
-                    onDeleteClips={() => vod && handleDeleteAll(vod, vg.name, totals)}
+                    onDeleteClips={() => handleDeleteAll(vg.vodId, vg.name, totals)}
                     onDeleteVod={() => handleRemoveVod(vg.vodId, vg.name, totals.clips)}
                   >
                     <ul className="flex flex-col gap-2">
