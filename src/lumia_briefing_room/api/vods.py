@@ -28,6 +28,7 @@ from lumia_briefing_room.pipeline.cleanup_registry import registry as cleanup_pr
 from lumia_briefing_room.pipeline.vod_analyze import VodCancelled, VodProgress, analyze_vod
 from lumia_briefing_room.pipeline.game_files import GameNotFound, has_full_video, load_game
 from lumia_briefing_room.pipeline.reanalyze_game import ReanalyzeError
+from lumia_briefing_room.pipeline.game_store import vod_game_key
 from lumia_briefing_room.pipeline.vod_full_games import delete_vod_games
 from lumia_briefing_room.pipeline.vod_upgrade import UpgradeError, can_upgrade, upgrade_vod_games
 from lumia_briefing_room.pipeline.vod_dates import is_valid_iso_date, resolve_video_date, source_mtime
@@ -543,26 +544,28 @@ def register_vod_routes(
         """게임 하나만 지운다 - 자동 보관 클립을 지우고(사용자가 보관한 클립은 남긴다) 게임 요약도 목록에서 없앤다(스팀 쪽 "게임
         삭제"가 기록도 같이 지우는 것과 같은 원칙). 클립이 0개인 게임(교전을 못 뽑았지만
         결과 화면은 읽은 경우, plan.md §10-6)도 이걸로 지워야 목록에서 사라진다 -
-        클립이 없어 기존 클립 삭제 경로가 아무것도 안 했다."""
+        클립이 없어 기존 클립 삭제 경로가 아무것도 안 했다. 색인을 잃은 영상도 목록에 보이면 지울 수 있어야 하므로(삭제 원칙 1)
+        색인이 없으면 게임 폴더와 클립 정보의 `vodGameIndex` 로 찾는다."""
         with lock:
             base = root()
             index = load_index(base, vid)
-            if index is None:
-                raise HTTPException(404, "분석 기록이 없습니다")
-            games = index.get("games", [])
+            games = (index or {}).get("games", [])
             game = next((g for g in games if g.get("index") == game_index), None)
-            if game is None:
+            if game is None and not (games_root() / vod_game_key(vid, game_index)).is_dir():
                 raise HTTPException(404, "그런 게임이 없습니다")
-            clip_ids = set(game.get("clipIds", []))
-            clips, kept = split_by_archive([c for c in vod_clip_paths(base, vid) if c.id in clip_ids])
+            clip_ids = set((game or {}).get("clipIds", []))
+            clips, kept = split_by_archive(
+                [c for c in vod_clip_paths(base, vid) if c.id in clip_ids or c.meta.get("vodGameIndex") == game_index]
+            )
             archive_dir = archive_dir_for(base)
             mode = current_config().ui.delete_mode
             for clip in clips:
                 delete_clip(clip.meta_path, mode=mode, archive_dir=archive_dir, video=clip.video)
             delete_vod_games(games_root(), vid, mode=mode, only_index=game_index)
-            index["games"] = [g for g in games if g.get("index") != game_index]
-            index["clips"] = [c for c in index.get("clips", []) if c not in clip_ids]
-            save_index(base, index)
+            if index is not None:
+                index["games"] = [g for g in games if g.get("index") != game_index]
+                index["clips"] = [c for c in index.get("clips", []) if c not in clip_ids]
+                save_index(base, index)
         return {"id": vid, "index": game_index, "deletedClips": len(clips), "keptClips": len(kept)}
 
     @app.get("/api/fs/videos")

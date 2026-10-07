@@ -32,6 +32,7 @@ from lumia_briefing_room.api.analysis_queue import AnalysisQueue, enqueue, with_
 from lumia_briefing_room.api.backfill_routes import register_backfill_routes
 from lumia_briefing_room.api.disk_routes import register_disk_routes
 from lumia_briefing_room.api.category_routes import register_category_routes
+from lumia_briefing_room.pipeline.game_removal import FILES_BUSY
 from lumia_briefing_room.api.game_routes import register_game_routes
 from lumia_briefing_room.api.onboarding import register_onboarding_routes
 from lumia_briefing_room.api.app_info_routes import register_app_info_routes
@@ -171,6 +172,11 @@ def _locate(app: FastAPI, clip_id: str):
 
 def create_app(cfg: Config, *, config_path: Path | None = None) -> FastAPI:
     app = FastAPI(title="Lumia Briefing Room API")
+
+    @app.exception_handler(PermissionError)
+    def _files_busy(_request, _exc):
+        """어느 삭제 경로든 파일이 사용 중이면 500 대신 같은 안내(409)로 답한다 - 경로마다 따로 막지 않는다(삭제 원칙)."""
+        return JSONResponse({"detail": FILES_BUSY}, status_code=409)
     app.state.config = cfg
     app.state.config_path = config_path
     app.state.log_dir = None

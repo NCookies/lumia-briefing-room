@@ -23,7 +23,6 @@ from lumia_briefing_room.api.clips import find_clip, find_clips
 from lumia_briefing_room.api.search import first_match
 from lumia_briefing_room.pipeline.recording_stop import error_of_record, stopped_of_record
 from lumia_briefing_room.pipeline import categories as cats
-from lumia_briefing_room.pipeline import deleted_games
 from lumia_briefing_room.pipeline.library_fs import LibraryError
 from lumia_briefing_room.api.analysis_queue import enqueue, with_position
 from lumia_briefing_room.pipeline.reanalyze_clips import auto_saved_clip_ids, refresh_auto_clips
@@ -33,9 +32,10 @@ from lumia_briefing_room.pipeline.clip_from_full import FullVideoMissing
 from lumia_briefing_room.pipeline.game_clip_save import save_and_mark
 from lumia_briefing_room.pipeline.cleanup_registry import registry as cleanup_preview_registry
 from lumia_briefing_room.pipeline.cleanup import remove_orphan_result_images
-from lumia_briefing_room.pipeline.delete_helper import PERMANENT, delete_clip, remove_game_folder, send_to_recycle_bin
+from lumia_briefing_room.pipeline.delete_helper import delete_clip
 from lumia_briefing_room.pipeline.ffmpeg_errors import describe_clip_error
 from lumia_briefing_room.pipeline.game_cleanup import delete_full_video
+from lumia_briefing_room.pipeline.game_removal import remove_game
 from lumia_briefing_room.pipeline.game_records import delete_record, game_key, records_dir_for
 from lumia_briefing_room.pipeline.label_archive import archive_dir_for
 from lumia_briefing_room.pipeline.proxy import proxy_file
@@ -679,20 +679,13 @@ def register_game_routes(
 
     def _remove_game_entirely(game: dict, folder: Path) -> None:
         """게임 폴더(풀영상·게임 기록·결과표·초상화)와 `.games` 기록을 지워 목록에서 사라지게 한다."""
-        cfg = current_config()
-        if cfg.ui.delete_mode == PERMANENT:
-            remove_game_folder(folder)
-        else:
-            send_to_recycle_bin([folder])
+        remove_game(folder.parent, folder, mode=current_config().ui.delete_mode)
         if game.get("source") != "vod":
             delete_record(records_dir_for(clips_dir_for(game)), game_key(game.get("sessionDir"), game.get("matchStartUtc")))
 
     @app.post("/api/games/{key}/delete")
     def delete_game_files(key: str, body: GameDelete):
-        try:
-            return _delete_game_files(key, body)
-        except PermissionError as exc:
-            raise HTTPException(409, "다른 프로그램이 파일을 사용 중이라 지우지 못했습니다(영상을 재생 중인 창이나 백신일 수 있습니다). 잠시 뒤 다시 시도해 주세요.") from exc
+        return _delete_game_files(key, body)
 
     def _delete_game_files(key: str, body: GameDelete):
         """풀영상·자동 보관 클립을 지운다(사용자가 보관한 클립은 남긴다). `all` 은 게임 기록까지 지워 목록에서 없앤다. 휴지통/영구는 `ui.deleteMode`."""
@@ -725,7 +718,6 @@ def register_game_routes(
             if body.target == "all":
                 deleted_full = video.is_file()
                 _remove_game_entirely(game, folder)
-                deleted_games.add(games_dir(key), key)
         cleanup_preview_registry.notify_clips_changed()
         return {
             "deletedFullVideo": deleted_full, "deletedClips": deleted_clips, "keptClips": len(kept_ids),

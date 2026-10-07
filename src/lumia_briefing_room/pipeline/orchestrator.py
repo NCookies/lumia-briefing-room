@@ -19,6 +19,7 @@ from lumia_briefing_room.detect.types import PortraitCrops
 from lumia_briefing_room.pipeline.filters import apply_filter
 from lumia_briefing_room.pipeline.full_video import FullVideoOutcome, cut_full_video
 from lumia_briefing_room.pipeline.recording_stop import STOPPED_DURING_MESSAGE
+from lumia_briefing_room.pipeline import deleted_games
 from lumia_briefing_room.pipeline.game_store import (
     SCHEMA_VERSION,
     candidate_dict,
@@ -385,6 +386,7 @@ def _write_game_record(
             "userCandidates": [],
             "markers": markers_dict(detection.markers, offset_sec=offset),
         }
+        deleted_games.discard(folder.parent, folder.name)
         write_game_json(folder, data)
     except Exception:
         log.exception("게임 기록(game.json) 저장 실패 - 클립 저장은 계속한다")
