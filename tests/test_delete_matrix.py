@@ -203,3 +203,16 @@ def test_a_locked_video_makes_every_vod_delete_answer_409_and_keeps_the_game_lis
     for action in (vod_game_delete, vod_delete_all, vod_remove, row_delete):
         assert action(world, 1).status_code == 409
     assert world.key(1) in world.listed()
+
+
+def test_a_saved_clip_whose_info_file_was_lost_still_opens_by_its_clip_id(world):
+    """게임 기록의 savedClipId 가 가리키는 클립이 정보(json)만 사라지고 영상은 남은 경우(plan 2-8) 재생 요청이 404 로 막히지 않는다."""
+    clip_id = "20261002_114327_01"
+    folder = world.resolved.clips_root / "자동 보관"
+    folder.mkdir(parents=True)
+    (folder / f"{clip_id}.mp4").write_bytes(b"clip" * 100)
+
+    assert world.client.get(f"/api/clips/{clip_id}").status_code == 200
+    assert world.client.get(f"/api/clips/{clip_id}/video").status_code == 200
+    assert world.client.get(f"/api/clips/{clip_id}/proxy").status_code == 200
+    assert world.client.get("/api/clips/20261002_000000_01").status_code == 404

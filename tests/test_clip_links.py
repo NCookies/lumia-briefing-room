@@ -136,6 +136,15 @@ def test_find_unknown_by_id(tmp_path):
     assert cf.find_unknown("x_nope", [tmp_path / "lib"], [root]) is None
 
 
+def test_find_unknown_by_file_name_for_a_clip_that_lost_only_its_info(tmp_path):
+    root = tmp_path / "clips"
+    video = put_video(root / "자동 보관" / "20261002_114327_01.mp4", content=b"clip" * 100)
+    put_video(root / "자동 보관" / "20261002_114327_02.mp4", content=b"other" * 100)
+    found = cf.find_unknown("20261002_114327_01", [tmp_path / "lib"], [root])
+    assert found.id == "20261002_114327_01" and found.path == video
+    assert cf.find_unknown("20261002_999999_01", [tmp_path / "lib"], [root]) is None
+
+
 def test_fingerprints_are_recorded_for_untagged_clips_only_once(tmp_path):
     from lumia_briefing_room.pipeline.clip_fingerprint import pending_fingerprints, store_fingerprint
 

@@ -182,8 +182,11 @@ def unknown_videos(meta_dirs: Sequence[Path], roots: Iterable[Path]) -> list[Unk
 
 
 def find_unknown(clip_id: str, meta_dirs: Sequence[Path], roots: Iterable[Path]) -> UnknownVideo | None:
+    """`x_<지문>` ID 는 지문으로, 그 밖의 ID 는 정보 파일을 잃은 클립이라 이름이 `<ID>.mp4` 인 이어지지 않은 영상으로 찾는다
+    (게임 기록의 `savedClipId` 가 가리키는 클립이 정보만 사라진 경우 - 영상은 그대로라 재생은 돼야 한다)."""
     if not clip_id.startswith("x_"):
-        return None
+        path = next((p for p in unlinked_videos(meta_dirs, roots) if p.stem == clip_id), None)
+        return UnknownVideo(clip_id, path) if path is not None else None
     return next((u for u in unknown_videos(meta_dirs, roots) if u.id == clip_id), None)
 
 
