@@ -82,6 +82,7 @@ export function GameInfoDialog({ game, onSave, onCancel }: Props) {
                 <option value="unknown">미확인</option>
                 <option value="normal">일반</option>
                 <option value="rank">랭크</option>
+                <option value="rumble_out">럼블 아웃</option>
               </select>
             </label>
           </>

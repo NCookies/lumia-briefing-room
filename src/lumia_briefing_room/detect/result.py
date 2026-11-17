@@ -182,9 +182,16 @@ def read_nickname(panel: np.ndarray, line: TextLine, reader: TextReader) -> str 
     return best[1] if best else clean_nickname(line.text) or None
 
 
+def is_rumble_out_label(chip_text: str | None) -> bool:
+    """`럼블 아웃` 칩. OCR 이 `름 아웃`·`아웃 럼블` 처럼 읽어 `아웃`/`럼블` 중 하나만 보고 판정한다(일반·랭크 칩엔 둘 다 없다)."""
+    return bool(chip_text) and ("아웃" in chip_text or "럼블" in chip_text)
+
+
 def _match_type(chip_text: str) -> str:
     if not chip_text:
         return "unknown"
+    if is_rumble_out_label(chip_text):
+        return "rumble_out"
     return "rank" if "랭크" in chip_text else "normal"
 
 

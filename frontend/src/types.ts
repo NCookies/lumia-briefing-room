@@ -9,7 +9,7 @@ export type ClipTag =
 export type UserLabel = 'pvp' | 'pve' | null
 
 export interface MatchResult {
-  matchType: 'rank' | 'normal' | 'unknown'
+  matchType: 'rank' | 'normal' | 'rumble_out' | 'unknown'
   matchLabel: string
   placement: number | null
   total: number | null

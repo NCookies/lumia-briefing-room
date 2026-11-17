@@ -136,6 +136,16 @@ def test_a_cobalt_game_only_takes_victory_or_defeat(client):
     assert client.patch(f"/api/games/{KEY}", json={"matchResult": {"outcome": "승리"}}).json()["matchResult"]["outcome"] == "승리"
 
 
+def test_list_reclassifies_an_old_rumble_out_game_saved_as_normal(client):
+    path = client.tmp / "games" / KEY / "game.json"
+    game = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps({**game, "matchResult": {"matchType": "normal", "matchLabel": "아웃 럼블", "placement": 4}}), encoding="utf-8")
+
+    (listed,) = client.get("/api/games").json()["games"]
+
+    assert listed["matchResult"]["matchType"] == "rumble_out"
+
+
 def test_editing_the_result_updates_the_clips_made_from_the_game_too(client):
     client.post(f"/api/games/{KEY}/candidates/{KEY}_01/save")
     client.patch(f"/api/games/{KEY}", json={"matchResult": {"placement": 2, "kills": 7}})

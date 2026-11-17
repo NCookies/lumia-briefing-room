@@ -1,5 +1,6 @@
 """스팀 녹화 탭 게임 목록 — release-checklist 의 날짜 머리줄·접기·검색·`⋯` 메뉴·삭제 항목을 대신한다."""
 
+import json
 import re
 
 from playwright.sync_api import expect
@@ -134,3 +135,14 @@ def test_L10_usage_bar_shows_after_the_toolbar_buttons_when_auto_cleanup_is_on(w
     assert positions == sorted(positions), f"도구 줄 순서가 다르다: {order}"
     assert "/ 40 GB" in toolbar
     shot("usage_bar")
+
+
+def test_L11_an_old_rumble_out_game_saved_as_normal_shows_as_rumble_out(world, launch, page):
+    folder = world.add_game(KEY_BR, placement=4)
+    game = json.loads((folder / "game.json").read_text(encoding="utf-8"))
+    game["matchResult"].update(matchType="normal", matchLabel="름 아웃", total=5)
+    (folder / "game.json").write_text(json.dumps(game, ensure_ascii=False), encoding="utf-8")
+    server = launch()
+    page.goto(server.url)
+    expect(row(page, KEY_BR)).to_contain_text("럼블 아웃")
+    expect(row(page, KEY_BR)).not_to_contain_text("일반")

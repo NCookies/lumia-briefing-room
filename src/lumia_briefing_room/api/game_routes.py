@@ -41,7 +41,7 @@ from lumia_briefing_room.pipeline.label_archive import archive_dir_for
 from lumia_briefing_room.pipeline.proxy import proxy_file
 from lumia_briefing_room.pipeline.game_files import GameNotFound, game_dir, has_full_video, list_games, load_game, relink_restored_full_video, update_game
 from lumia_briefing_room.pipeline.game_store import FULL_VIDEO
-from lumia_briefing_room.pipeline.game_backfill import clip_metas
+from lumia_briefing_room.pipeline.game_backfill import clip_metas, relabel_rumble_out
 from lumia_briefing_room.pipeline.game_edit import GameEditError, lock_result, normalize_title, sync_clip_results, validate_result_edit
 from lumia_briefing_room.pipeline.legacy_games import migrate_legacy_games
 from lumia_briefing_room.pipeline.legacy_vod_games import migrate_legacy_vod_games
@@ -176,6 +176,13 @@ def register_game_routes(
     migrated: set[tuple[Path, Path]] = set()
     migrated_vod: set[tuple[Path, Path]] = set()
 
+    def relabel_once(pair: tuple[Path, Path]) -> None:
+        clips, games = pair
+        try:
+            relabel_rumble_out(games, clips)
+        except Exception:
+            log.exception("럼블 아웃 재분류 실패")
+
     def migrate_vod_once() -> None:
         """영상 파일 탭이 처음 게임 목록을 볼 때 이전 버전에서 분석한 영상 게임을 게임 기록으로 옮긴다(스팀 쪽과 같은 이유)."""
         pair = (vod_clips_dir(), resolve_paths(current_config().paths).games_vod)
@@ -187,6 +194,7 @@ def register_game_routes(
                 migrate_legacy_vod_games(*pair)
             except Exception:
                 log.exception("이전 버전 영상 게임 통합 실패")
+            relabel_once(pair)
 
     def migrate_once() -> None:
         """앱을 켠 뒤 처음 목록을 볼 때(경로를 바꾸면 그 경로에서 다시 한 번) 이전 버전 클립을 게임 기록으로 옮긴다.
@@ -202,6 +210,7 @@ def register_game_routes(
                 migrate_legacy_games(*pair)
             except Exception:
                 log.exception("이전 버전 게임 통합 실패")
+            relabel_once(pair)
 
     def load_or_404(key: str) -> dict:
         try:

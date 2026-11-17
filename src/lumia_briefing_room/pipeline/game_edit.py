@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 TITLE_MAX = 60
-MATCH_TYPES = ("rank", "normal", "unknown")
+MATCH_TYPES = ("rank", "normal", "rumble_out", "unknown")
 COBALT_OUTCOMES = ("승리", "패배")
 _COUNT_FIELDS = ("tk", "kills", "assists")
 _OUTCOME_MAX = 20
@@ -62,7 +62,7 @@ def validate_result_edit(edit, *, cobalt: bool) -> dict:
         clean["outcome"] = value
     if "matchType" in edit:
         if edit["matchType"] not in MATCH_TYPES:
-            raise GameEditError("일반/랭크 값이 올바르지 않습니다")
+            raise GameEditError("일반/랭크/럼블 아웃 값이 올바르지 않습니다")
         clean["matchType"] = edit["matchType"]
     for field in _COUNT_FIELDS:
         if field in edit:

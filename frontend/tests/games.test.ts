@@ -105,6 +105,7 @@ test('the headline shows the placement as #N, win/loss for cobalt, or says the r
 test('the match type shows as 랭크 or 일반 and stays hidden when unknown', () => {
   assert.equal(matchTypeLabel({ matchType: 'rank' }), '랭크')
   assert.equal(matchTypeLabel({ matchType: 'normal' }), '일반')
+  assert.equal(matchTypeLabel({ matchType: 'rumble_out' }), '럼블 아웃')
   assert.equal(matchTypeLabel({ matchType: 'unknown', matchLabel: '' }), '')
   assert.equal(matchTypeLabel({ placement: 1 }), '')
   assert.equal(matchTypeLabel(null), '')

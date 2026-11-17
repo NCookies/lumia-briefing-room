@@ -192,7 +192,7 @@ result.jpg / portrait_{me,teammate1,teammate2}.jpg   클립 쪽 썸네일 폴더
 | `GET /api/games/by-clip/{clipId}` | 클립을 만든 게임·후보 `{gameKey, candidateId, source, hasFullVideo}`(두 폴더의 `game.json` 에서 후보의 `user.savedClipId` 가 같은 것을 찾는다 — 클립 메타에는 게임 키가 없다). 이어진 게임이 없으면 404(앱 밖 영상·게임 기록이 지워진 클립) |
 | `GET /api/games/{key}/video` | 풀영상 스트리밍(Range 지원, `FileResponse`). 없으면 404 |
 | `GET /api/games/{key}/asset/{name}` | `result.jpg`, `portrait_{me,teammate1,teammate2}.jpg` 만 |
-| `PATCH /api/games/{key}` | `{pinned}`(자동 정리에서 제외) · `{title}`(사용자 제목, 60자 이하, 빈 값 = 제목 없음 → `null`) · `{matchResult}`(**게임 정보 고치기**: `placement` 1~99·`outcome`·`matchType`(`rank`/`normal`/`unknown`)·`tk`/`kills`/`assists` 0~999 중 보낸 것만, 빈 값 = `null`; 코발트는 `outcome` 이 승리/패배만). 검증 실패는 400 이고 아무것도 바꾸지 않는다. 응답은 요약(`title`·`matchResultSource` 포함) |
+| `PATCH /api/games/{key}` | `{pinned}`(자동 정리에서 제외) · `{title}`(사용자 제목, 60자 이하, 빈 값 = 제목 없음 → `null`) · `{matchResult}`(**게임 정보 고치기**: `placement` 1~99·`outcome`·`matchType`(`rank`/`normal`/`rumble_out`/`unknown`)·`tk`/`kills`/`assists` 0~999 중 보낸 것만, 빈 값 = `null`; 코발트는 `outcome` 이 승리/패배만). 검증 실패는 400 이고 아무것도 바꾸지 않는다. 응답은 요약(`title`·`matchResultSource` 포함) |
 | `PATCH /api/games/{key}/candidates/{id}` | 사용자 수정 → `candidates[].user`: `start`/`end`(영상 안, 1초 이상), `dismissed`, `label`(`combat`/`hunt`/null), `title`(클립 이름, 100자 이하, 빈 값 = 검출 이름으로 복귀; 이미 저장한 후보면 클립 json 의 title 도 바로 바꾼다 — 다시 자르지 않음). 자동 검출 값은 그대로 |
 | `POST /api/games/{key}/candidates` | 직접 추가한 구간(`userCandidates`, ID `<키>_uN`) |
 | `DELETE /api/games/{key}/candidates/{id}` | 직접 추가한 구간만 삭제(자동 후보는 "무시") |

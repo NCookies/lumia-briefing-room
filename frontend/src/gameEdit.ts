@@ -7,7 +7,7 @@ const COUNT_MAX = 999
 
 export interface GameEditDraft {
   placement: string
-  matchType: 'rank' | 'normal' | 'unknown'
+  matchType: 'rank' | 'normal' | 'rumble_out' | 'unknown'
   outcome: string
   tk: string
   kills: string
@@ -16,7 +16,7 @@ export interface GameEditDraft {
 
 export interface GameEditPatch {
   placement?: number | null
-  matchType?: 'rank' | 'normal' | 'unknown'
+  matchType?: 'rank' | 'normal' | 'rumble_out' | 'unknown'
   outcome?: string | null
   tk?: number | null
   kills?: number | null

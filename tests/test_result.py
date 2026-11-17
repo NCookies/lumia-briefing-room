@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from lumia_briefing_room.detect.ocr import TextLine
 from lumia_briefing_room.detect.result import (
@@ -114,6 +115,17 @@ def test_read_result_screen_treats_other_chip_as_normal_game():
 
     assert result.match_type == "normal"
     assert result.match_label == "일반"
+
+
+@pytest.mark.parametrize("chip", ["럼블 아웃", "름 아웃", "아웃 럼블", "아웃 름"])
+def test_read_result_screen_marks_rumble_out_from_chip_text(chip):
+    profile = ResolutionProfile.for_resolution(2560, 1440)
+    reader = FakeReader(PANEL, [line(chip, 5)])
+
+    result = read_result_screen(blank_frame(profile), profile, reader)
+
+    assert result.match_type == "rumble_out"
+    assert result.match_label == chip
 
 
 def test_read_result_screen_marks_type_unknown_when_chip_is_unreadable():

@@ -98,6 +98,12 @@ export function groupByGame<T extends Groupable>(
 
 export const COBALT_OUTCOMES = ['승리', '패배'] as const
 
+export const MATCH_TYPE_LABELS: Record<Exclude<MatchResult['matchType'], 'unknown'>, string> = {
+  rank: '랭크',
+  normal: '일반',
+  rumble_out: '럼블 아웃',
+}
+
 export function formatMatchResult(result: MatchResult | null | undefined): string | null {
   if (!result) return null
   // 코발트 프로토콜은 순위가 아니라 승/패다(§10 C3) - matchType/placement 대신 승패 글자를 쓴다.
@@ -105,7 +111,7 @@ export function formatMatchResult(result: MatchResult | null | undefined): strin
     return result.outcome
   }
   const parts = result.placement == null ? [] : [`${result.placement}위`]
-  if (result.matchType !== 'unknown') parts.unshift(result.matchType === 'rank' ? '랭크' : '일반')
+  if (result.matchType !== 'unknown') parts.unshift(MATCH_TYPE_LABELS[result.matchType])
   if (result.outcome?.includes('탈출')) parts.push(result.outcome)
   return parts.length ? parts.join(' · ') : null
 }

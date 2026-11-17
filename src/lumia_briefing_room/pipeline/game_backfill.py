@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from lumia_briefing_room.detect.result import ResultScreen
+from lumia_briefing_room.detect.result import ResultScreen, is_rumble_out_label
 from lumia_briefing_room.pipeline.clip_assets import stored_asset_path
 from lumia_briefing_room.pipeline.game_files import list_games, update_game
 from lumia_briefing_room.pipeline.game_store import FULL_VIDEO
@@ -145,3 +145,27 @@ def backfill_game_results(
         report.filled += 1
         note(key, f"{result.match_type} · 순위 {result.placement if result.placement is not None else '없음'}")
     return report
+
+
+def _relabeled(result: dict | None) -> dict | None:
+    if not result or result.get("matchType") == "rumble_out" or not is_rumble_out_label(result.get("matchLabel")):
+        return None
+    return {**result, "matchType": "rumble_out"}
+
+
+def relabel_rumble_out(games_dir: Path, clips_dir: Path) -> list[str]:
+    """`럼블 아웃` 분류가 생기기 전에 일반으로 저장된 게임을 저장된 칩 글자로 다시 분류한다(영상을 다시 읽지 않는다).
+
+    사용자가 고친 게임은 건드리지 않는다. 그 게임의 클립 메타도 같이 고쳐 클립 탭이 같은 분류를 보이게 한다.
+    """
+    changed = []
+    for game in list_games(games_dir):
+        if game.get("matchResultSource") == "manual" or _relabeled(game.get("matchResult")) is None:
+            continue
+        update_game(games_dir, game["gameKey"], lambda data: data.update(matchResult=_relabeled(data.get("matchResult"))))
+        for path, meta in clip_metas(clips_dir, game):
+            fixed = _relabeled(meta.get("matchResult"))
+            if fixed is not None and meta.get("matchResultSource") != "manual":
+                path.write_text(json.dumps({**meta, "matchResult": fixed}, ensure_ascii=False, indent=2), encoding="utf-8")
+        changed.append(game["gameKey"])
+    return changed

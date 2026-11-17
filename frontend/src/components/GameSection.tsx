@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { cleanupReasonLabel, cleanupReasonTooltip, type CleanupPreviewEntry } from '../cleanupPreview'
-import { formatAgo, formatKda, totalSize, type GameGroup } from '../grouping'
+import { MATCH_TYPE_LABELS, formatAgo, formatKda, totalSize, type GameGroup } from '../grouping'
 import { formatBytes } from '../retention'
 import type { Clip } from '../types'
 import { PortraitRow } from './PortraitRow'
@@ -181,7 +181,7 @@ export function GameSection({
                         )}
                       </div>
                       <div className="text-sm font-semibold text-zinc-300">
-                        {result.matchType === 'rank' ? '랭크' : result.matchType === 'normal' ? '일반' : ''}
+                        {result.matchType === 'unknown' ? '' : MATCH_TYPE_LABELS[result.matchType]}
                         {result.outcome?.includes('탈출') && <span className="ml-1 text-amber-300">탈출</span>}
                       </div>
                     </>

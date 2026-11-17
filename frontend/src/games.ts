@@ -45,7 +45,7 @@ export interface MatchResult {
   assists?: number
   tk?: number
   matchLabel?: string
-  matchType?: 'rank' | 'normal' | 'unknown'
+  matchType?: 'rank' | 'normal' | 'rumble_out' | 'unknown'
 }
 
 export interface GameSummary {
@@ -226,6 +226,7 @@ export function gameHeadline(result: MatchResult | null, stopped?: RecordingStop
 export function matchTypeLabel(result: MatchResult | null): string {
   if (result?.matchType === 'rank') return '랭크'
   if (result?.matchType === 'normal') return '일반'
+  if (result?.matchType === 'rumble_out') return '럼블 아웃'
   return ''
 }
 

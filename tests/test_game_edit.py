@@ -33,6 +33,10 @@ def test_result_edit_accepts_known_fields_only():
         validate_result_edit({"imagePath": "x.jpg"}, cobalt=False)
 
 
+def test_result_edit_accepts_rumble_out_match_type():
+    assert validate_result_edit({"matchType": "rumble_out"}, cobalt=False) == {"matchType": "rumble_out"}
+
+
 @pytest.mark.parametrize("bad", [
     {"placement": 0}, {"placement": 100}, {"placement": "3"}, {"placement": True}, {"kills": -1}, {"tk": 1.5},
     {"matchType": "casual"}, {"outcome": 5},

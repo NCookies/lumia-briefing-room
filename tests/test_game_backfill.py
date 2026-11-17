@@ -3,7 +3,7 @@ import json
 import numpy as np
 
 from lumia_briefing_room.detect.result import ResultScreen
-from lumia_briefing_room.pipeline.game_backfill import backfill_game_results, needs_result
+from lumia_briefing_room.pipeline.game_backfill import backfill_game_results, needs_result, relabel_rumble_out
 
 KEY = "20260929_154840"
 START = "2026-09-29T15:48:40.330000Z"
@@ -167,3 +167,29 @@ def test_leaves_video_file_games_alone(tmp_path):
     report = backfill_game_results(games, clips, find=lambda path: seen.append(path.name) or screen())
 
     assert seen == [] and report.filled == 0
+
+
+def rumble(**kw):
+    return {"matchType": "normal", "matchLabel": "름 아웃", "placement": 4, "total": 5, **kw}
+
+
+def test_relabels_games_and_their_clips_whose_chip_reads_rumble_out(tmp_path):
+    games, clips = tmp_path / "games", tmp_path / "clips"
+    make_game(games, result=rumble(), video=False)
+    make_game(games, "20260929_170000", result={"matchType": "normal", "matchLabel": "일반", "placement": 2}, video=False)
+    make_clip(clips, "c1", matchResult=rumble())
+
+    assert relabel_rumble_out(games, clips) == [KEY]
+
+    assert read_game(games)["matchResult"] == rumble(matchType="rumble_out")
+    assert read_game(games, "20260929_170000")["matchResult"]["matchType"] == "normal"
+    assert json.loads((clips / "c1.json").read_text(encoding="utf-8"))["matchResult"]["matchType"] == "rumble_out"
+    assert relabel_rumble_out(games, clips) == []
+
+
+def test_relabel_leaves_user_fixed_games_alone(tmp_path):
+    games, clips = tmp_path / "games", tmp_path / "clips"
+    make_game(games, result=rumble(), video=False, matchResultSource="manual")
+
+    assert relabel_rumble_out(games, clips) == []
+    assert read_game(games)["matchResult"]["matchType"] == "normal"

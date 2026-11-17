@@ -92,6 +92,7 @@ test('formatMatchResult omits the game type when it could not be read', () => {
 
 test('formatMatchResult drops the placement when it could not be read', () => {
   assert.equal(formatMatchResult(result({ matchType: 'normal', placement: null })), '일반')
+  assert.equal(formatMatchResult(result({ matchType: 'rumble_out', placement: 4 })), '럼블 아웃 · 4위')
   assert.equal(formatMatchResult(result({ matchType: 'unknown', placement: null })), null)
 })
 
