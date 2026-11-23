@@ -21,7 +21,7 @@ from lumia_briefing_room.video.session import RecordingSession
 
 
 def _parse_utc(text: str) -> datetime:
-    dt = datetime.fromisoformat(text)
+    dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)

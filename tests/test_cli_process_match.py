@@ -16,6 +16,14 @@ def test_build_parser_defaults():
     assert args.config is None
 
 
+def test_build_parser_accepts_z_suffixed_times_as_in_game_json():
+    from datetime import datetime, timezone
+
+    args = build_parser().parse_args(["/tmp/session", "2026-11-17T13:20:00.543Z", "2026-11-17T13:35:18.807Z"])
+    assert args.match_start == datetime(2026, 11, 17, 13, 20, 0, 543000, tzinfo=timezone.utc)
+    assert args.match_end.tzinfo == timezone.utc
+
+
 @requires_ffmpeg
 def test_main_reports_no_clips_when_nothing_detected(tmp_path, make_synthetic_session, capsys):
     session_dir = make_synthetic_session(

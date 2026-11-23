@@ -200,6 +200,8 @@ python -m lumia_briefing_room.cli.watch [--recording-root "H:\steam video\video"
 
 세션 폴더와 매치 시작/종료 시각(UTC ISO)을 직접 넣어 검출→필터→컷→썸네일→
 메타데이터까지 한 번에 돌린다.
+시각은 `game.json` 의 `matchStartUtc` 처럼 `...Z` 로 끝나도 되고(`2026-11-17T13:20:00.543Z`), 시간대가 없으면 UTC 로 본다.
+게임 기록·풀영상은 앱 설정의 게임 폴더에 쓴다 — 기록이 깨진 게임을 원본에서 다시 만들 때도 이것으로 한다(시작은 `Player.log` 의 마지막 `MatchingComplete`, 끝은 `[LOADING][LOBBY]`, 로컬 시각이라 UTC 로 바꿔 넣는다).
 
 ```bash
 python -m lumia_briefing_room.cli.process_match \
