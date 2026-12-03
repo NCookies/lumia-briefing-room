@@ -21,6 +21,8 @@ def test_B01_boot_plays_once_to_the_end_with_real_values_then_the_app_is_usable(
     expect(boot.locator('[data-step="BRIEFING_ROOM"]')).to_be_visible()
     expect(boot.locator('[data-step="READY"]')).to_be_visible(timeout=8000)
     expect(boot.locator('[data-step="GAME_INDEX"] .st')).to_have_text("4")
+    expect(boot.get_by_text(re.compile(r"^UNOFFICIAL FAN TOOL · V\d+\.\d+\.\d+"))).to_be_visible()
+    expect(boot.get_by_text("이터널 리턴 비공식 팬 제작 도구 · 님블뉴런과 무관합니다")).to_be_visible()
     shot("ready")
     expect(boot).to_have_count(0, timeout=8000)
     assert time.monotonic() - start > 4.0
@@ -82,3 +84,34 @@ def test_B05_a_broken_boot_screen_never_blocks_the_app(page, server):
     page.goto(server.url)
     expect(page.locator("#boot")).to_have_count(0, timeout=3000)
     expect(page.locator("[data-game]").first).to_be_visible()
+
+
+def _boxes(page):
+    return page.evaluate(
+        """() => Object.fromEntries(['.title', '.tag', '.ticks', '.hint', '.fan'].map(sel => {
+          const r = document.querySelector('#boot ' + sel).getBoundingClientRect()
+          return [sel, [r.left, r.top, r.right, r.bottom]]
+        }))"""
+    )
+
+
+def _overlap(a, b):
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def test_B06_fan_tool_marks_are_visible_and_do_not_collide_at_common_sizes(page, server, shot):
+    _animate(page)
+    for width, height in [(1920, 1080), (1440, 900), (1280, 720)]:
+        page.set_viewport_size({"width": width, "height": height})
+        page.goto(server.url)
+        boot = page.locator("#boot")
+        expect(boot.locator('[data-step="BRIEFING_ROOM"]')).to_be_visible()
+        expect(boot.locator(".tag")).to_be_visible()
+        expect(boot.locator(".fan")).to_be_visible()
+        boxes = _boxes(page)
+        for mark in (".tag", ".fan"):
+            for other in (".title", ".ticks", ".hint"):
+                assert not _overlap(boxes[mark], boxes[other]), (width, mark, other)
+            assert boxes[mark][0] >= 0 and boxes[mark][2] <= width and boxes[mark][3] <= height
+        shot(f"marks-{width}")
+        page.evaluate("sessionStorage.clear()")
