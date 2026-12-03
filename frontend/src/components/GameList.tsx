@@ -27,6 +27,7 @@ import { GameDayHeader } from './GameDayHeader'
 import { GameRow } from './GameRow'
 import { GameViewer } from './GameViewer'
 import { LoadPanel } from './LoadPanel'
+import type { AnalysisPanelView } from '../analysisProgress'
 import { SearchBox } from './SearchBox'
 import { StorageUsageBar } from './StorageUsageBar'
 
@@ -42,6 +43,7 @@ interface Props {
   active: boolean
   nav: GameNav
   refreshTick: number
+  analysis: AnalysisPanelView | null
   onBackfill: () => void
   backfillLabel: string
   confirmDelete: boolean
@@ -54,6 +56,7 @@ export function GameList({
   active,
   nav,
   refreshTick,
+  analysis,
   onBackfill,
   backfillLabel,
   confirmDelete,
@@ -212,7 +215,13 @@ export function GameList({
       </div>
       {dueOnly && shown.length === 0 && <p className="py-10 text-center text-sm text-zinc-500">삭제 예정인 게임이 없습니다.</p>}
       {games.length === 0 && search.searching && <p className="py-10 text-center text-sm text-zinc-500">검색에 맞는 게임이 없습니다.</p>}
-      {games.length === 0 && !search.searching && (
+      {games.length === 0 && !search.searching && analysis && (
+        <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 px-4 text-center" data-testid="steam-analyzing">
+          <LoadPanel title={analysis.title} label={analysis.label} fraction={analysis.fraction} detail={analysis.detail} />
+          <p className="text-xs text-zinc-500">{analysis.hint}</p>
+        </div>
+      )}
+      {games.length === 0 && !search.searching && !analysis && (
         <div className="flex min-h-[50vh] flex-col items-center justify-center gap-2 px-4 text-center" data-testid="steam-empty">
           <p className="text-base text-zinc-300">아직 처리한 게임이 없습니다</p>
           <p className="max-w-md text-sm leading-relaxed text-zinc-500">

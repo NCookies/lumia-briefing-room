@@ -56,6 +56,64 @@ body {
   animation: lumia-slide 1.2s ease-in-out infinite;
 }
 
+.lbs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 32px;
+  padding: 0 16px 0 20px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-family: 'Saira', system-ui, sans-serif;
+  background: linear-gradient(180deg, rgba(4, 9, 12, 0.95), rgba(14, 22, 28, 0.95));
+  border-bottom: 1px solid var(--lb-box-bot);
+  border-top: 1px solid #0c2f43;
+}
+.lbs::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 56px;
+  height: 1px;
+  background: var(--lb-cyan);
+  box-shadow: 0 0 6px rgba(10, 168, 230, 0.5);
+}
+.lbs::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 56px;
+  height: 1px;
+  background: var(--lb-cyan);
+  box-shadow: 0 0 6px rgba(10, 168, 230, 0.5);
+}
+.lbs .ed { flex: none; width: 3px; height: 16px; background: #2c6980; }
+.lbs .its { display: flex; align-items: center; gap: 22px; min-width: 0; flex: 1; overflow: hidden; }
+.lbs .it { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.lbs .tg { flex: none; font-weight: 500; font-size: 11px; letter-spacing: 0.3em; color: var(--lb-title); }
+.lbs .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; letter-spacing: 0.04em; color: #8fbdd6; }
+.lbs .bar {
+  position: relative;
+  flex: none;
+  width: 120px;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, #0d1d25 0 3px, #0a151b 3px 4px);
+  overflow: hidden;
+}
+.lbs .bar .f { position: absolute; left: 0; top: 0; bottom: 0; background: var(--lb-cyan); box-shadow: 0 0 6px rgba(10, 168, 230, 0.5); transition: width 0.25s cubic-bezier(0.25, 0.8, 0.3, 1); }
+.lbs .bar .sw { position: absolute; left: 0; top: 0; bottom: 0; width: 28%; background: var(--lb-cyan); box-shadow: 0 0 6px rgba(10, 168, 230, 0.5); animation: lumia-slide 1.2s ease-in-out infinite; }
+.lbs .pc { flex: none; min-width: 3ch; font-size: 12px; letter-spacing: 0.08em; color: #3d82ab; font-variant-numeric: tabular-nums; }
+.lbs .hn { flex: none; font-size: 11px; color: #4d7f99; }
+@media (max-width: 900px) {
+  .lbs .hn { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lbs .bar .sw { animation: none; left: 36%; }
+}
+
 .lbp {
   position: relative;
   width: var(--pw, 440px);

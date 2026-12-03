@@ -15,7 +15,7 @@ import { ActivityBar } from './components/ActivityBar'
 import { NoticeBanner } from './components/NoticeBanner'
 import { CleanupRuleNotice } from './components/CleanupRuleNotice'
 import { WatchFailureBanner } from './components/WatchFailureBanner'
-import { activityLabels } from './activity'
+import { analysisPanel, stripItems } from './analysisProgress'
 import { useActivity } from './useActivity'
 import { LegacyTrashDialog } from './components/LegacyTrashDialog'
 import { getConfirmDelete, getDeleteMode, setConfirmDelete, setDeleteMode } from './exportApi'
@@ -214,9 +214,7 @@ export default function App() {
         </div>
       </header>
 
-      <ActivityBar
-        labels={activityLabels(tasks, backfillRunning ? `과거 녹화 분석 중 ${progressPercent(backfill)}%` : null)}
-      />
+      <ActivityBar items={stripItems(tasks, backfill)} />
       <WatchFailureBanner />
       <NoticeBanner />
       {!firstRun && !showSettings && (
@@ -242,6 +240,7 @@ export default function App() {
           active={tab === 'steam'}
           nav={gameNav('steam')}
           refreshTick={refreshTick}
+          analysis={analysisPanel(tasks, backfill)}
           onBackfill={() => setShowBackfill(true)}
           backfillLabel={backfillRunning ? `과거 녹화 분석 중 ${progressPercent(backfill)}%` : '과거 녹화 분석'}
           confirmDelete={confirmDelete}

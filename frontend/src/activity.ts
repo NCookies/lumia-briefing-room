@@ -19,9 +19,3 @@ export function shouldRefresh(o: RefreshInput): boolean {
   if (o.wasBusy && !o.busy) return true
   return o.busy && o.msSinceRefresh >= o.intervalMs
 }
-
-export function activityLabels(tasks: ActivityTask[], backfillLabel: string | null): string[] {
-  const labels = tasks.map((t) => t.label)
-  if (backfillLabel) labels.push(backfillLabel)
-  return labels
-}
