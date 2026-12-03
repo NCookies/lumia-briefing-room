@@ -310,3 +310,33 @@ def test_make_on_open_connects_the_watch_restart_to_the_server_app(monkeypatch):
     make_on_open(port=1, open_browser=lambda url: None, on_recording_root_changed=restart)()
 
     assert fake.state.on_recording_root_changed is restart
+
+
+def test_make_on_open_follows_the_route_provider_and_open_route_opens_that_screen(monkeypatch):
+    _stub_server(monkeypatch)
+    windows = []
+    routes = iter(["#/steam/game/20260101_000001", None])
+    on_open = make_on_open(port=8123, open_window=windows.append, next_route=lambda: next(routes))
+
+    on_open()
+    on_open()
+    on_open.open_route("#/steam/game/x")
+
+    base = "http://lumia-briefingroom.localhost:8123/"
+    assert windows == [base + "#/steam/game/20260101_000001", base, base + "#/steam/game/x"]
+
+
+def test_open_pending_game_opens_only_when_a_game_is_pending():
+    from lumia_briefing_room.analysis_notice import PendingGame
+    from lumia_briefing_room.cli.app import _open_pending_game
+
+    opened = []
+
+    class Opener:
+        open_route = staticmethod(opened.append)
+
+    pending = PendingGame(window_sec=600, clock=lambda: 0.0)
+    _open_pending_game(pending, Opener)
+    pending.remember("20260101_000001")
+    _open_pending_game(pending, Opener)
+    assert opened == ["#/steam/game/20260101_000001"]

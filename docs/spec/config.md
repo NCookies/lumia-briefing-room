@@ -104,6 +104,7 @@
 | `ui.autoStart` | `true` | 레지스트리 Run 키. 저장 즉시 반영 |
 | `ui.deleteMode` | `recycle` | 수동 삭제 방식 |
 | `ui.confirmDelete` | `true` | 삭제 확인 창 |
+| `ui.notifyAnalysisDone` | `true` | 실시간 감시가 경기 분석을 끝내면 트레이 알림. 다음 알림부터 바로 반영(재시작 불필요). 옵션 → 일반 "알림" |
 | `ui.shell` | `webview` | 화면을 여는 곳. `webview` = 전용 창(실패하면 브라우저), `browser` = 늘 기본 브라우저. 옵션 화면에는 없고, 재시작 없이 다음 "열기"부터 따른다 |
 | `ui.defaultView`, `ui.titleTemplate`, `ui.language`, `ui.theme` | | 미사용 |
 

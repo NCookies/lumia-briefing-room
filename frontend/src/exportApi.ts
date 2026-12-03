@@ -131,6 +131,15 @@ export async function setProxyPrefetch(prefetch: boolean): Promise<void> {
   await jsonOrThrow(await postJson(`${BASE}/config`, { encode: { proxy: { prefetch } } }, 'PUT'), '설정 저장')
 }
 
+export async function getNotifyAnalysisDone(): Promise<boolean> {
+  const cfg = await jsonOrThrow<{ ui?: { notifyAnalysisDone?: boolean } }>(await fetch(`${BASE}/config`), '설정 불러오기')
+  return cfg.ui?.notifyAnalysisDone ?? true
+}
+
+export async function setNotifyAnalysisDone(notifyAnalysisDone: boolean): Promise<void> {
+  await jsonOrThrow(await postJson(`${BASE}/config`, { ui: { notifyAnalysisDone } }, 'PUT'), '설정 저장')
+}
+
 export async function setExportDefault(dir: string): Promise<void> {
   await jsonOrThrow(await postJson(`${BASE}/config`, { paths: { exportDefault: dir } }, 'PUT'), '설정 저장')
 }

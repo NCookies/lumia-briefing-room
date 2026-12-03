@@ -153,6 +153,8 @@ Player.log 폴링 ─ 경기 경계(GAME→LOBBY) ─▶ 녹화 세션 결정(�
 - 트레이 "열기"는 **전용 창**(별도 창 프로세스, [ui.md §1](ui.md)), "브라우저에서 열기"는 기본 브라우저. 시작 시 자동 열기·`--open-ui`·두 번째 실행·업데이트 뒤 다시 열기도 같은 "열기"를 탄다.
 - 로그인 자동 시작(`autostart.py`, `HKCU\…\Run\LumiaBriefingRoom`): 빌드본이면 exe 경로, 소스면 `python -m lumia_briefing_room.cli.app`. 시작할 때마다 현재 명령으로 덮어쓴다.
 - 중복 실행 방지(`single_instance.py`, 뮤텍스): 두 번째 실행은 기존 앱의 UI 를 열고 종료. 개발 앱과 빌드본이 뮤텍스를 공유한다(동시 실행은 `LUMIA_PROFILE` 로 분리 — `run-parallel.bat`).
+- **분석 완료 알림**(`analysis_notice.py`, 2026-12-04): 실시간 감시(`cli/watch.py::make_processor` 의 `on_analyzed`)가 게임 하나를 처리하고 `game.json` 을 쓴 뒤 `분석 완료 · 후보 6개 · 3위 · K5 A2`(읽은 것만, 닉네임 없음)를 트레이 알림으로 띄운다. 끝난 지 30분이 넘은 경기(앱이 꺼져 있던 동안의 경기를 부팅 때 몰아 분석)·클립 컷 실패·`game.json` 이 없는 경우·"과거 녹화 분석"·다시 분석·영상 파일 분석은 알리지 않는다(이들은 `make_processor` 를 거치지 않는다). 감시 단계에서 이미 걸러지는 연습·탈주 판은 처리 자체가 없어 알림도 없고, 풀영상 실패 등은 기존 배너가 그대로 맡는다. `ui.notifyAnalysisDone`(기본 켬)이 꺼져 있으면 알림도 기억도 없다.
+  - **알림을 누르면 그 게임이 열린다**: pystray 는 알림마다 클릭 콜백을 주지 않지만 win32 백엔드가 `NIN_BALLOONUSERCLICK`(`WM_USER+5`)을 `WM_NOTIFY` 의 lParam 으로 받으므로, `tray.hook_balloon_click` 이 pystray 의 메시지 처리기(`icon._message_handlers`, 비공개 속성)를 감싸 그것을 가로챈다. 다른 백엔드이거나 구조가 바뀌어 감쌀 수 없으면 조용히 포기한다. 알림 하나하나가 아니라 "마지막으로 끝난 게임"(`PendingGame`, 10분 유효, 한 번 쓰면 비움)을 기억하므로, **클릭하지 않아도 10분 안의 다음 트레이 "열기"(더블클릭 포함)·두 번째 실행도 그 게임(`#/steam/game/<경기키>`)으로 열린다**. 업데이트 알림 등 다른 알림을 눌러도 열려 있는 게임이 없으면 아무 일도 없다(알림이 여러 개 쌓이면 클릭한 것과 무관하게 가장 최근 게임). 결정 로직(문구·최근 여부·기억·만료)은 `analysis_notice.py` 의 순수 함수/클래스.
 - `app.lowPriority`: 앱 전체와 자식 ffmpeg 를 BELOW_NORMAL 로 돌려 게임 프레임 저하를 줄인다.
 
 ## 11. 게임 폴더·풀영상 (`pipeline/game_store.py`, `full_video.py`)

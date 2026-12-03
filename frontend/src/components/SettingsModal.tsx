@@ -3,11 +3,13 @@ import {
   getAutoStart,
   getExportDefault,
   getNickname,
+  getNotifyAnalysisDone,
   getProxyPrefetch,
   getSaveMode,
   setAutoStart,
   setExportDefault,
   setNickname,
+  setNotifyAnalysisDone,
   setProxyPrefetch,
   setSaveMode,
   type SaveMode,
@@ -60,6 +62,7 @@ function GeneralPanel({
   const [status, setStatus] = useState<string | null>(null)
   const [autoStart, setAutoStartState] = useState(true)
   const [autoStartError, setAutoStartError] = useState<string | null>(null)
+  const [notifyDone, setNotifyDoneState] = useState(true)
   const [prefetch, setPrefetchState] = useState(true)
   const [saveMode, setSaveModeState] = useState<SaveMode>('auto')
   const [saveModeError, setSaveModeError] = useState<string | null>(null)
@@ -70,6 +73,9 @@ function GeneralPanel({
       .catch((e: Error) => setStatus(e.message))
     getAutoStart()
       .then(setAutoStartState)
+      .catch(() => {})
+    getNotifyAnalysisDone()
+      .then(setNotifyDoneState)
       .catch(() => {})
     getProxyPrefetch()
       .then(setPrefetchState)
@@ -103,6 +109,11 @@ function GeneralPanel({
     }
   }
 
+  const changeNotifyDone = (value: boolean) => {
+    setNotifyDoneState(value)
+    setNotifyAnalysisDone(value).catch(() => setNotifyDoneState(!value))
+  }
+
   const changePrefetch = (value: boolean) => {
     setPrefetchState(value)
     setProxyPrefetch(value).catch(() => setPrefetchState(!value))
@@ -130,6 +141,16 @@ function GeneralPanel({
         꺼도 이미 만든 클립은 그대로 남고, 직접 실행하면 그때부터 다시 감시합니다.
       </p>
       {autoStartError && <p className="text-xs text-rose-300">{autoStartError}</p>}
+    </section>
+    <section className="flex flex-col gap-2">
+      <h3 className="text-sm font-medium text-zinc-200">알림</h3>
+      <label className="flex items-center gap-2 text-sm text-zinc-300">
+        <input type="checkbox" checked={notifyDone} onChange={(e) => changeNotifyDone(e.target.checked)} />
+        경기 분석이 끝나면 Windows 알림으로 알려 주기
+      </label>
+      <p className="text-xs text-zinc-500">
+        알림을 누르면 그 경기가 열립니다. 알림이 사라진 뒤에도 10분 안에 트레이 아이콘으로 앱을 열면 그 경기로 열립니다.
+      </p>
     </section>
     <StorageSection onChanged={onClipsDirChanged} />
     <section className="flex flex-col gap-2">

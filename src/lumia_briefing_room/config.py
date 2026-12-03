@@ -288,6 +288,7 @@ class UiConfig:
     start_minimized: bool = True
     auto_start: bool = True
     confirm_delete: bool = True
+    notify_analysis_done: bool = True
     delete_mode: str = "recycle"
 
 

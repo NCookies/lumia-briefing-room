@@ -11,7 +11,9 @@ import sys
 import threading
 import time
 import webbrowser
+from collections.abc import Callable
 
+from lumia_briefing_room.analysis_notice import AnalysisAnnouncer, PendingGame, take_route
 from lumia_briefing_room import autostart, paths, procs, selftest, startup
 from lumia_briefing_room.cli import serve as serve_cli
 from lumia_briefing_room.cli.watch import build_parser, run
@@ -30,7 +32,7 @@ from lumia_briefing_room.pipeline.cleanup import cleanup_loop, make_cleanup_runn
 from lumia_briefing_room.pipeline.watch_failures import WatchFailureTracker
 from lumia_briefing_room.pipeline.disk_alert import check_and_notify
 from lumia_briefing_room.pipeline.notices import notices
-from lumia_briefing_room.tray import build_icon
+from lumia_briefing_room.tray import build_icon, hook_balloon_click
 from lumia_briefing_room.ui_window import UiWindowLauncher, allow_any_foreground
 
 log = logging.getLogger("lumia_briefing_room.app")
@@ -92,11 +94,13 @@ def make_on_open(
     on_update_launched=None,
     watch_failures: WatchFailureTracker | None = None,
     open_window=None,
+    next_route: Callable[[], str | None] | None = None,
 ):
     """트레이 "열기": 서버를 (최초 1회만) 띄우고 화면을 연다.
 
     `open_window`(전용 창, `ui_window.UiWindowLauncher.open`)가 있으면 그것으로, 없으면 기본 브라우저로 연다.
     `on_open.in_browser` 는 설정과 무관하게 기본 브라우저로 연다(트레이 "브라우저에서 열기").
+    `next_route`(해시 주소 또는 None)를 주면 "열기"가 그 화면으로 열고, `on_open.open_route(route)` 는 그 화면을 곧바로 연다.
     """
     state: dict = {}
     start_lock = threading.Lock()
@@ -124,9 +128,12 @@ def make_on_open(
         app = state.get("app")
         return getattr(getattr(app, "state", None), "request_count", 0) if app is not None else 0
 
-    def on_open() -> None:
+    def open_route(route: str | None) -> None:
         ensure_server()
-        (open_window or open_browser)(access_url(port))
+        (open_window or open_browser)(access_url(port) + (route or ""))
+
+    def on_open() -> None:
+        open_route(next_route() if next_route is not None else None)
 
     def in_browser() -> None:
         ensure_server()
@@ -135,6 +142,7 @@ def make_on_open(
     on_open.ensure_server = ensure_server
     on_open.client_hits = client_hits
     on_open.in_browser = in_browser
+    on_open.open_route = open_route
     return on_open
 
 
@@ -155,7 +163,9 @@ def open_after_update(on_open, *, wait_sec: float = 8.0, poll_sec: float = 0.5, 
     on_open()
 
 
-def make_watch_controller(args, *, auto_start: bool = True, failure_tracker: WatchFailureTracker | None = None):
+def make_watch_controller(
+    args, *, auto_start: bool = True, failure_tracker: WatchFailureTracker | None = None, on_analyzed=None,
+):
     """트레이 "감시 중" 토글의 실제 시작/정지 배선. (plan-pipeline.md §3-5 해결)
 
     `run()` 이 `should_stop` 으로 넘겨받는 `stop_event.is_set` 을 `run_polling()` 이
@@ -175,7 +185,7 @@ def make_watch_controller(args, *, auto_start: bool = True, failure_tracker: Wat
         state["stop_event"] = threading.Event()
         thread = threading.Thread(
             target=_run_watch_safely, args=(args, state["stop_event"]),
-            kwargs={"failure_tracker": failure_tracker}, daemon=True,
+            kwargs={"failure_tracker": failure_tracker, "on_analyzed": on_analyzed}, daemon=True,
         )
         state["thread"] = thread
         state["running"] = True
@@ -404,7 +414,13 @@ def _run_app(args, instance: SingleInstance) -> None:
     resolved_paths.temp.mkdir(parents=True, exist_ok=True)
     watch_failures = WatchFailureTracker(resolved_paths.temp / "watch_failures.json")
 
-    on_toggle_watch, watch_enabled = make_watch_controller(args, failure_tracker=watch_failures)
+    pending_game = PendingGame()
+    announcer = AnalysisAnnouncer(
+        enabled=lambda: _notify_analysis_setting(args.config, cfg.ui.notify_analysis_done), pending=pending_game
+    )
+    on_toggle_watch, watch_enabled = make_watch_controller(
+        args, failure_tracker=watch_failures, on_analyzed=announcer
+    )
     threading.Thread(
         target=cleanup_loop, args=(make_cleanup_runner(args.config), threading.Event()), daemon=True
     ).start()
@@ -419,6 +435,7 @@ def _run_app(args, instance: SingleInstance) -> None:
         on_recording_root_changed=on_toggle_watch.restart,
         on_update_launched=quit_after_update_launch(lambda: _on_quit()),
         open_window=window.open,
+        next_route=lambda: take_route(pending_game),
     )
 
     instance.listen(on_open)
@@ -446,6 +463,8 @@ def _run_app(args, instance: SingleInstance) -> None:
     def on_tray_ready(tray_icon) -> None:
         tray_icon.visible = True
         notices.set_notifier(lambda title, message: tray_icon.notify(message, title))
+        announcer.set_notifier(lambda title, message: tray_icon.notify(message, title))
+        hook_balloon_click(tray_icon, lambda: _open_pending_game(pending_game, on_open))
         threading.Thread(target=check_and_notify, args=(cfg,), daemon=True).start()
         announce_first_run(cfg, tray_icon.notify, open_ui=args.open_ui)
         start_update_checks(
@@ -457,6 +476,20 @@ def _run_app(args, instance: SingleInstance) -> None:
         icon.run(setup=on_tray_ready)
     finally:
         window.close()
+
+
+def _notify_analysis_setting(config_path, fallback: bool) -> bool:
+    """재시작 없이 옵션에서 바꾼 값을 다음 알림부터 따른다."""
+    try:
+        return load_config(config_path).ui.notify_analysis_done
+    except Exception:
+        return fallback
+
+
+def _open_pending_game(pending: PendingGame, on_open) -> None:
+    route = take_route(pending)
+    if route is not None:
+        on_open.open_route(route)
 
 
 def _shell_setting(config_path, fallback: str) -> str:
@@ -477,13 +510,15 @@ RESTART_JOIN_SEC = 15.0
 def _run_watch_safely(
     args, stop_event: threading.Event, *,
     run_fn=None, retry_sec: float = WATCH_RETRY_SEC,
-    failure_tracker: WatchFailureTracker | None = None,
+    failure_tracker: WatchFailureTracker | None = None, on_analyzed=None,
 ) -> None:
     """녹화 폴더가 아직 없는 첫 실행처럼 시작 조건이 안 맞으면, 첫 실행 화면에서 설정을 고칠 때까지 기다렸다 다시 시도한다."""
     run_fn = run_fn or run
     kwargs = {"should_stop": stop_event.is_set}
     if failure_tracker is not None:
         kwargs["failure_tracker"] = failure_tracker
+    if on_analyzed is not None:
+        kwargs["on_analyzed"] = on_analyzed
     last_error = None
     while not stop_event.is_set():
         try:

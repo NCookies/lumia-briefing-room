@@ -33,6 +33,7 @@ def test_default_config_matches_spec_defaults():
     assert cfg.retention.protect_tags == []
     assert cfg.ui.auto_start is True
     assert cfg.ui.confirm_delete is True
+    assert cfg.ui.notify_analysis_done is True
     assert cfg.ui.delete_mode == "recycle"
 
 

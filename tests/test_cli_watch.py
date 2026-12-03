@@ -1,3 +1,4 @@
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -70,3 +71,60 @@ def test_once_flag_defaults_to_off_and_can_be_enabled():
 
     assert build_parser().parse_args([]).once is False
     assert build_parser().parse_args(["--once"]).once is True
+
+
+def _analyzed_setup(tmp_path, monkeypatch, *, ended_ago_min, write_record=True):
+    import json
+    from unittest.mock import MagicMock
+
+    from lumia_briefing_room.cli import watch
+    from lumia_briefing_room.config import resolve_paths
+
+    cfg = Config(paths=PathsConfig(temp=tmp_path / "work", clips=tmp_path / "clips"))
+    monkeypatch.setattr(watch.RecordingSession, "load", staticmethod(lambda d: MagicMock()))
+    monkeypatch.setattr(watch, "process_match", lambda *a, **k: [])
+    end = datetime.now(timezone.utc) - timedelta(minutes=ended_ago_min)
+    start = end - timedelta(minutes=20)
+    key = f"{start:%Y%m%d_%H%M%S}"
+    if write_record:
+        folder = resolve_paths(cfg.paths).games_steam / key
+        folder.mkdir(parents=True)
+        (folder / "game.json").write_text(
+            json.dumps({"candidates": [{"id": "a"}], "matchKills": 3, "matchAssists": 1,
+                        "matchResult": {"placement": 2}}),
+            encoding="utf-8",
+        )
+    seen = []
+    process = watch.make_processor(
+        cfg, Path("ffmpeg"), game_mode="battle_royale", k_templates=None, a_templates=None, hwaccel=None,
+        on_analyzed=seen.append,
+    )
+    return process, MatchBoundary(start_utc=start, end_utc=end), key, seen
+
+
+def test_processor_reports_finished_game_for_realtime_match(tmp_path, monkeypatch):
+    process, match, key, seen = _analyzed_setup(tmp_path, monkeypatch, ended_ago_min=3)
+    process(tmp_path, match, False)
+    assert [(g.key, g.candidates, g.placement, g.kills, g.assists) for g in seen] == [(key, 1, 2, 3, 1)]
+
+
+def test_processor_does_not_report_old_matches_or_missing_records(tmp_path, monkeypatch):
+    process, match, _, seen = _analyzed_setup(tmp_path, monkeypatch, ended_ago_min=600)
+    process(tmp_path, match, False)
+    process, match, _, seen2 = _analyzed_setup(tmp_path, monkeypatch, ended_ago_min=3, write_record=False)
+    process(tmp_path, match, False)
+    assert seen == [] and seen2 == []
+
+
+def test_processor_does_not_report_when_clip_cut_failed(tmp_path, monkeypatch):
+    from lumia_briefing_room.cli import watch
+    from lumia_briefing_room.pipeline.clip import ClipCutError
+
+    process, match, _, seen = _analyzed_setup(tmp_path, monkeypatch, ended_ago_min=3)
+
+    def fail(*a, **k):
+        raise ClipCutError("x")
+
+    monkeypatch.setattr(watch, "process_match", fail)
+    process(tmp_path, match, False)
+    assert seen == []

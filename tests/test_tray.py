@@ -120,3 +120,43 @@ def test_menu_has_open_logs_item_before_separator_when_provided():
     assert items[-1].text == "종료"
     logs_item(None)
     assert calls == ["logs"]
+
+
+class _FakeIcon:
+    def __init__(self):
+        self.original_calls = []
+        self._message_handlers = {0x400 + 11: lambda w, l: self.original_calls.append(l) or 0}
+
+
+def test_balloon_click_hook_calls_back_and_passes_other_messages_through():
+    from lumia_briefing_room.tray import NIN_BALLOONUSERCLICK, WM_NOTIFY, hook_balloon_click
+
+    icon, clicks = _FakeIcon(), []
+    assert hook_balloon_click(icon, lambda: clicks.append(1)) is True
+
+    icon._message_handlers[WM_NOTIFY](0, NIN_BALLOONUSERCLICK)
+    icon._message_handlers[WM_NOTIFY](0, 0x0202)
+
+    assert clicks == [1]
+    assert icon.original_calls == [0x0202]
+
+
+def test_balloon_click_hook_reports_unsupported_backend_without_raising():
+    from lumia_briefing_room.tray import hook_balloon_click
+
+    class Other:
+        pass
+
+    assert hook_balloon_click(Other(), lambda: None) is False
+
+
+def test_balloon_click_hook_survives_callback_errors():
+    from lumia_briefing_room.tray import NIN_BALLOONUSERCLICK, WM_NOTIFY, hook_balloon_click
+
+    icon = _FakeIcon()
+
+    def boom():
+        raise RuntimeError("x")
+
+    hook_balloon_click(icon, boom)
+    assert icon._message_handlers[WM_NOTIFY](0, NIN_BALLOONUSERCLICK) == 0

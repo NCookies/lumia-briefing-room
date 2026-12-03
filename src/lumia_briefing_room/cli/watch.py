@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from lumia_briefing_room import startup
+from lumia_briefing_room.analysis_notice import AnalyzedGame, is_realtime, summarize_game
 from lumia_briefing_room.config import (
     FFMPEG_NOT_FOUND_MESSAGE,
     Config,
@@ -29,6 +30,8 @@ from lumia_briefing_room.config import (
 )
 from lumia_briefing_room.detect.counter import load_templates
 from lumia_briefing_room.pipeline.clip import ClipCutError
+from lumia_briefing_room.pipeline.game_files import load_game
+from lumia_briefing_room.pipeline.game_store import game_key
 from lumia_briefing_room.pipeline.ffmpeg_errors import describe_clip_error, is_disk_full_error
 from lumia_briefing_room.pipeline.nickname import learn_nickname
 from lumia_briefing_room.pipeline.orchestrator import process_match
@@ -65,6 +68,7 @@ def make_processor(
     a_templates: dict | None,
     hwaccel: str | None,
     config_path: Path | None = None,
+    on_analyzed: Callable[[AnalyzedGame], None] | None = None,
 ) -> ProcessCallback:
     resolved = resolve_paths(cfg.paths)
 
@@ -96,8 +100,18 @@ def make_processor(
         )
 
         log.info("매치 %s: 클립 %d개", match.start_utc.isoformat(), len(written))
+        if on_analyzed is not None and is_realtime(match.end_utc, datetime.now(timezone.utc)):
+            _report_analyzed(resolved.games_steam, match, on_analyzed)
 
     return _process
+
+
+def _report_analyzed(games_dir: Path, match: MatchBoundary, on_analyzed: Callable[[AnalyzedGame], None]) -> None:
+    key = game_key(match.start_utc)
+    try:
+        on_analyzed(summarize_game(key, load_game(games_dir, key)))
+    except Exception:
+        log.info("분석 완료를 알리지 못했다: %s", key, exc_info=True)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -120,6 +134,7 @@ def run(
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
     should_stop: Callable[[], bool] = lambda: False,
     failure_tracker: WatchFailureTracker | None = None,
+    on_analyzed: Callable[[AnalyzedGame], None] | None = None,
 ) -> None:
     cfg = load_config(args.config)
     ffmpeg_path = args.ffmpeg or discover_ffmpeg()
@@ -143,7 +158,7 @@ def run(
     process = make_processor(
         cfg, ffmpeg_path, game_mode=args.game_mode,
         k_templates=k_templates, a_templates=a_templates, hwaccel=args.hwaccel,
-        config_path=args.config,
+        config_path=args.config, on_analyzed=on_analyzed,
     )
 
     local_tz = datetime.now().astimezone().tzinfo
