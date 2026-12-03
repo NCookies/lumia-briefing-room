@@ -71,6 +71,29 @@ def is_select_screen(frame: np.ndarray, profile: "ResolutionProfile") -> bool | 
     return False
 
 
+# 선택 화면 맨 위 진행 막대(y 0~10, 시안 0,184,220)는 두 칸이다: 왼쪽 칸(x 13~1273)이 차는 동안 PAGE1 캐릭터 선택(픽이 바뀔 수
+# 있다), 왼쪽 칸이 다 차고 오른쪽 칸(x 1287~2547)이 차기 시작하면 PAGE2 루트 선택(캐릭터 확정). 실측 2560x1440 스팀 녹화 23판
+# 2026-12-04: 오른쪽 칸 머리가 차 있으면 루트 선택, 캐릭터 선택 내내 오른쪽 칸은 검정. F 키 플레이어 정보 창이 뜨면 막대가 사라진다.
+SELECT_BAR_CYAN_MIN = 0.8
+SELECT_BAR_ROIS = ("select_bar_page1_end", "select_bar_page2_start")
+
+
+def _bar_cyan(rgb: np.ndarray) -> float:
+    t = channel_stats(rgb)
+    return float(((t.b > 150) & (t.g > 120) & (t.r < 120)).mean())
+
+
+def read_route_confirmed(page1_end_rgb: np.ndarray, page2_start_rgb: np.ndarray) -> bool:
+    return _bar_cyan(page1_end_rgb) >= SELECT_BAR_CYAN_MIN and _bar_cyan(page2_start_rgb) >= SELECT_BAR_CYAN_MIN
+
+
+def is_route_confirmed(frame: np.ndarray, profile: "ResolutionProfile") -> bool | None:
+    """진행 막대 두 번째 칸이 돌고 있으면(루트 선택, 캐릭터 확정) True. 프로필에 막대 칸이 없으면 None."""
+    if not all(name in profile.rois for name in SELECT_BAR_ROIS):
+        return None
+    return read_route_confirmed(*(profile.crop(frame, name) for name in SELECT_BAR_ROIS))
+
+
 # 상단 가운데 모드 글자(`NORMAL GAME`/`RANK GAME`/`PRACTICE`)의 밝은 하늘색 글자 마스크. 연습 모드의 `PRACTICE` 를 기준으로 삼는다.
 # 실측 2560x1440(ROI select_mode 190x24): 연습 IoU 0.985~1.0, `NORMAL GAME` 0.14~0.15.
 PRACTICE_MASK_SHAPE = (24, 190)

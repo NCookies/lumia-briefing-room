@@ -53,50 +53,74 @@ def _fake_session(tmp_path: Path) -> RecordingSession:
     )
 
 
-def test_find_match_portraits_tries_backward_before_forward_and_uses_the_closest_hit(
+def _with_route_bar(frame: np.ndarray) -> np.ndarray:
+    """루트 선택(PAGE2): 맨 위 진행 막대 첫 칸이 다 차고 둘째 칸이 도는 중."""
+    frame[:10] = 0
+    frame[:10, 13:1273] = (0, 184, 220)
+    frame[:10, 1287:1500] = (0, 184, 220)
+    return frame
+
+
+def test_find_match_portraits_reads_back_then_forward_in_time_order_and_keeps_the_last_route_select(
     tmp_path, monkeypatch
 ):
-    """실측(2026-09-29): `matchStartUtc` 이전에 루트 선택 화면이 떠 있던 경기가 있었다 -
-    뒤(순방향)를 보기 전에 앞(역방향, 가까운 순)을 먼저 봐야 한다."""
+    """실측(2026-12-04): 루트 선택은 `matchStartUtc` 뒤 55~80초에 있었다(앞에 있던 경기도 있다) - 앞뒤 구간을 시간 순으로 이어
+    읽고, 루트 선택의 마지막 프레임을 쓴다."""
     session = _fake_session(tmp_path)
-    seg_range = SegmentRange(first=20, last=25)
+    seg_range = SegmentRange(first=20, last=39)
     calls: list[list[int]] = []
+    early, late = (250, 30, 200), (40, 200, 250)
 
     def fake_extract(sess, *, stream, segment_numbers, ffmpeg_path, hwaccel=None):
         calls.append(list(segment_numbers))
         for n in segment_numbers:
-            # seg_range.first - 1(=19)에 딱 붙은 프레임만 초상화가 보인다.
-            yield (float(n), _route_select_frame() if n == 19 else _blank_frame())
+            if n in (19, 22):
+                frame = _with_route_bar(_route_select_frame())
+                _paint(frame, "portrait_display", early if n == 19 else late)
+                yield (float(n * 3), frame)
+            else:
+                yield (float(n * 3), _blank_frame())
 
     monkeypatch.setattr(portrait_scan, "extract_keyframe_frames", fake_extract)
 
     found = portrait_scan.find_match_portraits(session, seg_range, ffmpeg_path=Path("ffmpeg"))
 
     assert found is not None
-    assert len(calls) == 1, "역방향에서 찾았으면 순방향(뒤쪽) 호출은 필요 없다"
-    assert calls[0][-1] == 19, "역방향 훑기는 matchStartUtc 에 가장 가까운(직전) 세그먼트로 끝나야 한다"
-    assert calls[0] == sorted(calls[0]), "세그먼트 추출 자체는 항상 오름차순으로 요청한다(디코딩 순서)"
+    assert tuple(found.me[0, 0]) == late
+    assert calls[0][-1] == 19 and calls[1][0] == seg_range.first
+    assert all(c == sorted(c) for c in calls), "세그먼트 추출은 항상 오름차순으로 요청한다(디코딩 순서)"
 
 
-def test_find_match_portraits_falls_back_to_forward_scan_when_backward_finds_nothing(
-    tmp_path, monkeypatch
-):
+def test_find_match_portraits_stops_reading_once_the_match_has_loaded(tmp_path, monkeypatch):
     session = _fake_session(tmp_path)
-    seg_range = SegmentRange(first=20, last=25)
-    calls: list[list[int]] = []
+    seg_range = SegmentRange(first=20, last=39)
+    pulled: list[int] = []
 
     def fake_extract(sess, *, stream, segment_numbers, ffmpeg_path, hwaccel=None):
-        calls.append(list(segment_numbers))
         for n in segment_numbers:
-            yield (float(n), _route_select_frame() if n == 22 else _blank_frame())
+            pulled.append(n)
+            yield (float(n * 3), _with_route_bar(_route_select_frame()) if n == 21 else _blank_frame())
+
+    monkeypatch.setattr(portrait_scan, "extract_keyframe_frames", fake_extract)
+
+    assert portrait_scan.find_match_portraits(session, seg_range, ffmpeg_path=Path("ffmpeg")) is not None
+    assert max(pulled) < 39
+
+
+def test_find_match_portraits_falls_back_to_the_character_select_page(tmp_path, monkeypatch):
+    session = _fake_session(tmp_path)
+    seg_range = SegmentRange(first=20, last=25)
+
+    def fake_extract(sess, *, stream, segment_numbers, ffmpeg_path, hwaccel=None):
+        for n in segment_numbers:
+            yield (float(n * 3), _route_select_frame() if n == 22 else _blank_frame())
 
     monkeypatch.setattr(portrait_scan, "extract_keyframe_frames", fake_extract)
 
     found = portrait_scan.find_match_portraits(session, seg_range, ffmpeg_path=Path("ffmpeg"))
 
     assert found is not None
-    assert len(calls) == 2, "역방향에서 못 찾았으면 순방향(뒤쪽)도 봐야 한다"
-    assert calls[1][0] == seg_range.first
+    assert found.source == "character_select"
 
 
 def test_find_match_portraits_returns_none_when_neither_direction_has_it(tmp_path, monkeypatch):

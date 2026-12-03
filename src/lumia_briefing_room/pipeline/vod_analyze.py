@@ -599,7 +599,7 @@ def _make_clips(
                 source=source, span=span, game_mode=det.detection.game_mode, detection=det.detection,
                 candidates=candidates, saved_ids=saved_ids, full_start=full_start, full_end=full_end,
                 full=full.video, error=full.error, result=result, result_file=result_file, portraits=portrait_files,
-                save_mode=save_mode, cfg=cfg,
+                save_mode=save_mode, cfg=cfg, portraits_source=portraits.source if portraits is not None else None,
             )
             pending_games.append((folder, data))
             games.append({

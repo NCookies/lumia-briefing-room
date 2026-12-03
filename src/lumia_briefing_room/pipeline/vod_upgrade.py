@@ -213,7 +213,7 @@ def upgrade_vod_games(
             source=source, span=span, game_mode=det.detection.game_mode, detection=det.detection,
             candidates=candidates, saved_ids=saved, full_start=full_start, full_end=full_end, full=full.video,
             error=None, result=result, result_file=result_file, portraits=portrait_files, save_mode=cfg.clip.save_mode,
-            cfg=cfg,
+            cfg=cfg, portraits_source=portraits.source if portraits is not None else None,
         )
         if result is None:
             _keep_old_result(data, folder, root, g)

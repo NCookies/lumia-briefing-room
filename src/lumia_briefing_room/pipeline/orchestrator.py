@@ -326,6 +326,7 @@ def _write_game_record(
     portrait_names: dict[str, str],
     result_name: str,
     cfg: Config,
+    portraits_source: str | None = None,
 ) -> None:
     """game.json 을 쓴다. 실패해도 클립 결과를 막지 않는다."""
     try:
@@ -373,6 +374,7 @@ def _write_game_record(
             "matchAssists": detection.a_final,
             "matchResult": match_result_dict(result, result_file),
             "portraits": portraits,
+            "portraitsSource": portraits_source if any(portraits.values()) else None,
             "saveMode": cfg.clip.save_mode,
             "fullVideo": video,
             "fullVideoError": full.error,
@@ -548,6 +550,7 @@ def process_match(
             thumbnails_root=thumbnails_root,
             portrait_names={slot: portrait_image_name(match_start, slot) for slot in PORTRAIT_SLOTS},
             result_name=result_image_name(match_start), cfg=cfg,
+            portraits_source=portraits.source if portraits is not None else None,
         )
 
     if on_progress is not None:

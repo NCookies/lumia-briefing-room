@@ -127,6 +127,8 @@ def carry_over(old: dict, new: dict) -> None:
     ):
         new["matchResult"] = old["matchResult"]
     portraits = dict(new.get("portraits") or {})
+    if not any(portraits.values()):
+        new["portraitsSource"] = old.get("portraitsSource")
     for slot in _PORTRAIT_SLOTS:
         if not portraits.get(slot) and (old.get("portraits") or {}).get(slot):
             portraits[slot] = old["portraits"][slot]
@@ -366,5 +368,6 @@ def _apply_candidates(data: dict, old: dict, found: Redetected, result_file: str
         candidates=found.candidates, markers=found.markers, matchKills=found.match_kills, matchAssists=found.match_assists,
         gameMode=found.game_mode,
         matchResult=match_result_dict(found.result, result_file) if found.result is not None else None, portraits=portraits,
+        portraitsSource=found.portraits.source if found.portraits is not None and any(portraits.values()) else None,
     )
     carry_over(old, data)

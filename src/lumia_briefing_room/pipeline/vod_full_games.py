@@ -175,6 +175,7 @@ def vod_game_dict(
     portraits: dict[str, str | None],
     save_mode: str,
     cfg: Config,
+    portraits_source: str | None = None,
 ) -> dict:
     """`game.json`. 후보·마커 시각은 풀영상 기준 초(0 = 원본 영상 안 `vodStartSec`)다."""
     rows = []
@@ -213,6 +214,7 @@ def vod_game_dict(
         "matchAssists": detection.a_final,
         "matchResult": match_result_dict(result, result_file),
         "portraits": portraits,
+        "portraitsSource": portraits_source if any(portraits.values()) else None,
         "saveMode": save_mode,
         "fullVideo": video,
         "fullVideoError": error,

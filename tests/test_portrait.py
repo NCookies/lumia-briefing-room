@@ -3,6 +3,8 @@ import dataclasses
 import numpy as np
 
 from lumia_briefing_room.detect.portrait import (
+    PORTRAIT_SOURCE_CHARACTER_SELECT,
+    PORTRAIT_SOURCE_ROUTE_SELECT,
     crop_portraits,
     crops_look_like_portraits,
     find_portraits_in_frames,
@@ -262,3 +264,98 @@ def test_1080p_route_select_with_a_covered_header_is_found_by_the_team_card_bars
 
     assert find_portraits_in_frames([(0.0, frame)], profile) is not None
     assert find_portraits_in_frames([(0.0, _route_select_frame())], PROFILE) is None
+
+
+def _with_top_bar(frame: np.ndarray, *, page2: bool) -> np.ndarray:
+    """선택 화면 맨 위 진행 막대: 캐릭터 선택이면 첫 칸만 차는 중, 루트 선택이면 첫 칸이 다 차고 둘째 칸이 도는 중."""
+    cyan = (0, 184, 220)
+    frame[:10] = 0
+    frame[:10, 13 : 1273 if page2 else 700] = cyan
+    if page2:
+        frame[:10, 1287:1500] = cyan
+    return frame
+
+
+def _character_select(me) -> np.ndarray:
+    return _with_top_bar(_select_route_frame(me=me), page2=False)
+
+
+def _route_select(me) -> np.ndarray:
+    return _with_top_bar(_select_route_frame(me=me), page2=True)
+
+
+FIRST_PICK = (250, 30, 200)
+SECOND_PICK = (40, 200, 250)
+SWAPPED_PICK = (250, 200, 30)
+
+
+def test_portraits_come_from_the_route_select_page_not_the_first_pick():
+    """실측(2026-12-03 16:51 경기): 캐릭터 선택 중 픽을 바꿨는데 첫 픽이 저장됐다 - 세 칸이 처음 다 차는 프레임에서 멈췄기 때문."""
+    frames = [
+        (0.0, _character_select(FIRST_PICK)),
+        (3.0, _character_select(SECOND_PICK)),
+        (6.0, _route_select(SECOND_PICK)),
+        (9.0, _blank_frame()),
+    ]
+
+    found = find_portraits_in_frames(frames, PROFILE)
+
+    assert found is not None
+    assert tuple(found.me[0, 0]) == SECOND_PICK
+    assert found.source == PORTRAIT_SOURCE_ROUTE_SELECT
+
+
+def test_the_last_route_select_frame_wins_when_a_character_is_swapped_there():
+    frames = [
+        (0.0, _route_select(SECOND_PICK)),
+        (3.0, _route_select(SWAPPED_PICK)),
+        (6.0, _blank_frame()),
+    ]
+
+    found = find_portraits_in_frames(frames, PROFILE)
+
+    assert tuple(found.me[0, 0]) == SWAPPED_PICK
+
+
+def test_an_overlay_hiding_the_bar_midway_does_not_end_the_route_select_search():
+    """F 키 플레이어 정보 창은 몇 초 동안 선택 화면을 덮는다 - 그 뒤 루트 선택 프레임도 본다."""
+    frames = [
+        (0.0, _route_select(SECOND_PICK)),
+        (3.0, _blank_frame()),
+        (6.0, _route_select(SWAPPED_PICK)),
+    ]
+
+    assert tuple(find_portraits_in_frames(frames, PROFILE).me[0, 0]) == SWAPPED_PICK
+
+
+def test_without_a_readable_route_select_the_last_character_select_frame_is_used():
+    frames = [
+        (0.0, _character_select(FIRST_PICK)),
+        (3.0, _character_select(SECOND_PICK)),
+        (6.0, _blank_frame()),
+    ]
+
+    found = find_portraits_in_frames(frames, PROFILE)
+
+    assert tuple(found.me[0, 0]) == SECOND_PICK
+    assert found.source == PORTRAIT_SOURCE_CHARACTER_SELECT
+
+
+def test_a_running_second_bar_alone_does_not_make_a_route_select_screen():
+    frame = _with_top_bar(_route_select_frame(me=SWAPPED_PICK), page2=True)
+    frames = [(0.0, _route_select(SECOND_PICK)), (3.0, frame)]
+
+    assert tuple(find_portraits_in_frames(frames, PROFILE).me[0, 0]) == SECOND_PICK
+
+
+def test_the_search_stops_once_the_match_has_loaded_after_route_select():
+    """루트 선택 뒤 로딩·인게임이 이어지면 더 읽지 않는다(풀영상에서 프레임을 끝까지 디코딩하지 않게)."""
+    pulled: list[float] = []
+
+    def frames():
+        for t, frame in [(0.0, _route_select(SECOND_PICK))] + [(3.0 * i, _blank_frame()) for i in range(1, 30)]:
+            pulled.append(t)
+            yield t, frame
+
+    assert find_portraits_in_frames(frames(), PROFILE) is not None
+    assert max(pulled) < 30.0

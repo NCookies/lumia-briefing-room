@@ -218,6 +218,17 @@ def test_carry_over_drops_user_candidates_that_fall_outside_the_new_video():
     assert [c["title"] for c in new["userCandidates"] if c["title"] == "앞"] == [], "새 풀영상이 100초 뒤에 시작해 앞 구간은 영상 밖이다"
 
 
+def test_carry_over_keeps_the_old_portrait_source_only_with_the_old_portraits():
+    old = old_game(portraitsSource="route_select")
+    kept = new_game(portraits={"me": None, "teammate1": None, "teammate2": None}, portraitsSource=None)
+    carry_over(old, kept)
+    assert kept["portraitsSource"] == "route_select"
+
+    fresh = new_game(portraitsSource="character_select")
+    carry_over(old, fresh)
+    assert fresh["portraitsSource"] == "character_select"
+
+
 @requires_ffmpeg
 def test_candidates_mode_rereads_candidates_result_and_portraits_from_the_local_full_video(vod_file, tmp_path):
     games, library = seed(tmp_path)

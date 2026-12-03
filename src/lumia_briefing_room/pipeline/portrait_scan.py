@@ -14,8 +14,11 @@
 훑어 보니, 루트 선택 화면은 사실 사라진 게 아니라 **`matchStartUtc` 이전 최대 22초 구간에
 멀쩡히 떠 있었다** - `matchStartUtc` 는 캐릭터·루트 선택이 다 끝난 뒤(로그 기준 "매치 시작")
 를 가리킬 수 있어, 그 앞쪽을 전혀 안 본 게 진짜 원인이었다. 그래서 `matchStartUtc` 앞쪽을
-`PORTRAIT_BACK_SCAN_SEC` 만큼 먼저 훑고(가까운 시점부터 거슬러 올라가며 찾는다 - 더 옛날로
-갈수록 앞 경기의 로비·게임 화면일 위험이 커지므로), 못 찾으면 기존처럼 뒤쪽을 훑는다.
+`PORTRAIT_BACK_SCAN_SEC` 만큼도 본다.
+
+재실측(2026-12-04): 처음 세 칸이 다 차는 프레임에서 멈추면 캐릭터 선택 도중의 첫 픽이 저장된다. 이제 앞 구간과 뒤 구간을
+시간 순으로 이어 읽고 루트 선택(캐릭터 확정)의 마지막 프레임을 쓴다(`detect/portrait.py`). 선택 화면에서만 보므로 앞 경기의
+로비·게임 화면은 걸리지 않는다.
 """
 
 from __future__ import annotations
@@ -58,29 +61,28 @@ def find_match_portraits(
     profile: ResolutionProfile | None = None,
     hwaccel: str | None = None,
 ) -> PortraitCrops | None:
-    """스팀 녹화: `matchStartUtc` 앞쪽(가까운 순)을 먼저, 못 찾으면 뒤쪽을 훑어 초상화를 찾는다."""
+    """스팀 녹화: `matchStartUtc` 앞 구간과 뒤 구간을 시간 순으로 이어 읽어 루트 선택의 마지막 프레임에서 초상화를 자른다."""
     profile = profile or ResolutionProfile.for_resolution(session.width, session.height)
     seg_sec = session.segment_duration_sec
-
     back_segments = max(1, round(PORTRAIT_BACK_SCAN_SEC / seg_sec))
-    back_numbers = existing_segment_numbers(
-        session, 0, max(0, seg_range.first - back_segments), seg_range.first - 1
-    )
-    if back_numbers:
-        back_frames = list(extract_keyframe_frames(
-            session, stream=0, segment_numbers=back_numbers, ffmpeg_path=ffmpeg_path, hwaccel=hwaccel
-        ))
-        found = find_portraits_in_frames(reversed(back_frames), profile)
-        if found is not None:
-            return found
-
     scan_segments = max(1, round(PORTRAIT_SCAN_SEC / seg_sec))
-    last = min(seg_range.last, seg_range.first + scan_segments - 1)
-    numbers = existing_segment_numbers(session, 0, seg_range.first, last)
-    frames = extract_keyframe_frames(
-        session, stream=0, segment_numbers=numbers, ffmpeg_path=ffmpeg_path, hwaccel=hwaccel
-    )
-    return find_portraits_in_frames(frames, profile)
+    windows = [
+        existing_segment_numbers(session, 0, max(0, seg_range.first - back_segments), seg_range.first - 1),
+        existing_segment_numbers(session, 0, seg_range.first, min(seg_range.last, seg_range.first + scan_segments - 1)),
+    ]
+
+    def frames():
+        for numbers in windows:
+            if numbers:
+                yield from extract_keyframe_frames(
+                    session, stream=0, segment_numbers=numbers, ffmpeg_path=ffmpeg_path, hwaccel=hwaccel
+                )
+
+    scan = frames()
+    try:
+        return find_portraits_in_frames(scan, profile)
+    finally:
+        scan.close()
 
 
 def find_vod_portraits(
@@ -91,31 +93,52 @@ def find_vod_portraits(
     profile: ResolutionProfile,
     hwaccel: str | None = None,
 ) -> PortraitCrops | None:
-    """다시보기(VOD): 게임 구간 시작 앞쪽(가까운 순)을 먼저, 못 찾으면 뒤쪽을 훑어 초상화를 찾는다."""
+    """다시보기(VOD)·풀영상: 게임 구간 시작 앞 구간과 뒤 구간을 시간 순으로 이어 읽어 루트 선택의 마지막 프레임에서 자른다."""
+    windows = [
+        (max(0.0, span.start - PORTRAIT_BACK_SCAN_SEC), span.start),
+        (span.start, min(span.end, span.start + PORTRAIT_SCAN_SEC)),
+    ]
+    return _scan_video_windows(video_path, windows, ffmpeg_path=ffmpeg_path, profile=profile, hwaccel=hwaccel)
+
+
+def find_full_video_portraits(
+    video_path: Path, *, ffmpeg_path: Path, profile: ResolutionProfile | None = None, hwaccel: str | None = None
+) -> PortraitCrops | None:
+    """저장된 게임 풀영상(선택 화면부터 시작한다)의 앞부분에서 초상화를 다시 자른다(`pipeline/portrait_backfill.py`)."""
+    windows = [(0.0, PORTRAIT_BACK_SCAN_SEC + PORTRAIT_SCAN_SEC)]
+    return _scan_video_windows(video_path, windows, ffmpeg_path=ffmpeg_path, profile=profile, hwaccel=hwaccel)
+
+
+def _scan_video_windows(
+    video_path: Path,
+    windows: list[tuple[float, float]],
+    *,
+    ffmpeg_path: Path,
+    profile: ResolutionProfile | None,
+    hwaccel: str | None,
+) -> PortraitCrops | None:
     ffprobe_path = find_ffprobe(ffmpeg_path)
-
-    back_start = max(0.0, span.start - PORTRAIT_BACK_SCAN_SEC)
-    if back_start < span.start:
-        back_source = VodFileSource(
-            video_path, ffmpeg_path=ffmpeg_path, ffprobe_path=ffprobe_path,
-            start_sec=back_start, end_sec=span.start, hwaccel=hwaccel,
+    sources = [
+        VodFileSource(
+            video_path, ffmpeg_path=ffmpeg_path, ffprobe_path=ffprobe_path, start_sec=start, end_sec=end, hwaccel=hwaccel,
         )
-        back_frame_iter = back_source.frames()
-        try:
-            back_frames = list(back_frame_iter)
-        finally:
-            back_frame_iter.close()
-        found = find_portraits_in_frames(reversed(back_frames), profile)
-        if found is not None:
-            return found
+        for start, end in windows
+        if start < end
+    ]
+    if not sources:
+        return None
+    profile = profile or ResolutionProfile.for_resolution(sources[0].width, sources[0].height)
 
-    end = min(span.end, span.start + PORTRAIT_SCAN_SEC)
-    source = VodFileSource(
-        video_path, ffmpeg_path=ffmpeg_path, ffprobe_path=ffprobe_path,
-        start_sec=span.start, end_sec=end, hwaccel=hwaccel,
-    )
-    frames = source.frames()
+    def frames():
+        for source in sources:
+            window = source.frames()
+            try:
+                yield from window
+            finally:
+                window.close()
+
+    scan = frames()
     try:
-        return find_portraits_in_frames(frames, profile)
+        return find_portraits_in_frames(scan, profile)
     finally:
-        frames.close()
+        scan.close()

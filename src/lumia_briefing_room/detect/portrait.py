@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import replace
 
 import numpy as np
 
 from lumia_briefing_room.detect.color import channel_stats, count, vivid_mask
-from lumia_briefing_room.detect.select_screen import is_select_screen
+from lumia_briefing_room.detect.select_screen import is_route_confirmed, is_select_screen
 from lumia_briefing_room.detect.spectator import read_spectating
 from lumia_briefing_room.detect.types import PortraitCrops
 from lumia_briefing_room.profiles.models import ResolutionProfile
@@ -83,6 +84,11 @@ def crops_look_like_portraits(crops: PortraitCrops) -> bool:
 GIVE_UP_AFTER_CONSECUTIVE_NON_NONE = 2
 SELECT_SCREEN_ROIS = ("select_timer", "select_title")
 
+PORTRAIT_SOURCE_ROUTE_SELECT = "route_select"
+PORTRAIT_SOURCE_CHARACTER_SELECT = "character_select"
+# 루트 선택 뒤 이만큼 선택 화면이 안 보이면 경기가 로딩된 것으로 보고 그만 읽는다(F 키 정보 창은 2~3초 덮는다).
+LOADED_AFTER_ROUTE_SELECT_SEC = 15.0
+
 
 def _portraits_if_filled(frame: np.ndarray, profile: ResolutionProfile, *, texture: bool = False) -> PortraitCrops | None:
     """판정용 칸과 저장용 칸이 둘 다 초상화다워야 받는다.
@@ -109,14 +115,28 @@ def _find_on_select_screens(
 
     재실측(2026-10-01, 치지직 1080p): 선택 화면 동안 왼쪽 위에 다른 게임 창을 띄워 머리띠가 가려진 판이 13판 중
     8판이었다 - 1080p 는 아래쪽 팀원 카드 막대로도 선택 화면을 알아본다(`is_select_screen`).
+
+    재실측(2026-12-04, 스팀 2560x1440 23판): 세 칸이 처음 다 차는 프레임은 캐릭터 선택(PAGE1) 도중이라 그 뒤 픽을 바꾸면 첫 픽이
+    저장됐다. 캐릭터가 확정되는 루트 선택(PAGE2, `is_route_confirmed`)의 **마지막** 프레임을 쓰고(그 화면의 `캐릭터 교체`로도
+    바뀔 수 있다), 루트 선택을 못 읽으면 캐릭터 선택의 마지막 프레임을 쓴다. 두 페이지의 팀원 카드는 같은 자리·같은 모양이다.
     """
-    for _, frame in frames:
+    confirmed: PortraitCrops | None = None
+    picked: PortraitCrops | None = None
+    last_confirmed_t = 0.0
+    for t, frame in frames:
         if not is_select_screen(frame, profile):
+            if confirmed is not None and t - last_confirmed_t >= LOADED_AFTER_ROUTE_SELECT_SEC:
+                break
             continue
         found = _portraits_if_filled(frame, profile, texture=True)
-        if found is not None:
-            return found
-    return None
+        if found is None:
+            continue
+        if is_route_confirmed(frame, profile):
+            confirmed = replace(found, source=PORTRAIT_SOURCE_ROUTE_SELECT)
+            last_confirmed_t = t
+        elif confirmed is None:
+            picked = replace(found, source=PORTRAIT_SOURCE_CHARACTER_SELECT)
+    return confirmed or picked
 
 
 def find_portraits_in_frames(

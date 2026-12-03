@@ -61,11 +61,14 @@ class CombatInterval:
 
 @dataclass(frozen=True, eq=False)
 class PortraitCrops:
-    """캐릭터 선택/팀 소개 화면(SPEC §2.10·§2.12)에서 자른 초상화 3장. 이미지라 값 비교는 하지 않는다."""
+    """캐릭터 선택/루트 선택 화면에서 자른 초상화 3장. 이미지라 값 비교는 하지 않는다.
+
+    `source`: 어느 화면에서 잘랐는지(`detect/portrait.py` 의 `PORTRAIT_SOURCE_*`, 옛 관전 판정 경로는 None)."""
 
     me: np.ndarray
     teammate1: np.ndarray
     teammate2: np.ndarray
+    source: str | None = None
 
 
 @dataclass(frozen=True)
