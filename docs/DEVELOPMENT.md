@@ -262,7 +262,7 @@ python -m lumia_briefing_room.cli.detect_match \
 
 **판독값 수동 보정**: 게임 행의 순위 배지 옆 `✎` 를 누르면 순위·결과 문구를 직접 고칠 수 있다. 저장하면 그 게임의 모든 클립에 `matchResultSource="manual"` 이 붙어 `backfill_result.py`·다시 분석(`pipeline/reprocess.py`)이 값을 덮어쓰지 않는다(다시 분석해도 잠긴 값이 새 클립으로 그대로 옮겨진다). 잠금 해제(🔒 옆 버튼)를 누르면 값은 남긴 채 잠금만 풀려 다음 자동 판독이 다시 채울 수 있다. `PATCH /api/clips/{id}` 가 `matchResult`(`placement`/`outcome` 만)·`matchResultSource` 를 받는다.
 
-**캐릭터 표시(초상화)**: 내 캐릭터·팀원 2명은 이름을 읽지 않고 경기 시작 직후 팀 소개 화면(체력바가 아직 없는 화면)의 초상화를 그대로 크롭해 게임 행에 3장 나란히 보여준다(`detect/portrait.py`, `pipeline/portrait_scan.py`, `GET /api/clips/{id}/character-portrait/{me|teammate1|teammate2}`). 캐릭터 식별이 없어 실패할 여지가 없지만, **이 변경 이전에 만든 클립은 소급으로 채워지지 않는다** — 새로 처리되는 경기부터만 초상화가 생긴다.
+**캐릭터 표시(초상화)**: 내 캐릭터·팀원 2명은 이름을 읽지 않고 경기 시작 전 루트 선택 화면(캐릭터 확정 뒤)의 팀원 카드를 그대로 크롭해 게임 행에 3장 나란히 보여준다(`detect/portrait.py`, `pipeline/portrait_scan.py`, `GET /api/clips/{id}/character-portrait/{me|teammate1|teammate2}`). 이미 저장된 게임(풀영상이 있는 것)은 `python tools/backfill_portraits.py` 로 풀영상 앞부분에서 다시 자른다(캐릭터 선택 도중의 첫 픽이 저장된 옛 게임 고치기 — 루트 선택에서 자른 게임은 `--force` 가 아니면 건너뛴다, `--vod` 는 영상 파일 게임). 게임 기록 없이 클립만 남은 경기는 소급으로 채워지지 않는다.
 
 **기준: 클립에 사람과의 교전이 *포함*되어 있으면 "교전".** 사냥하다 교전하거나, 교전 뒤에 야생동물·오브젝트(알파/오메가/위클라인)를 잡는 클립도 교전이다.
 야생동물·보스만 상대했으면 "사냥", 판단이 안 되면 안 찍고 넘어간다. 라벨 기준은 [spec/detection.md §10](spec/detection.md).
@@ -497,6 +497,7 @@ git push origin v0.1.4
 | `tools/build_templates.py` | 라벨셋 → 숫자 본보기(npz) |
 | `tools/build_regions.py` | 라벨셋 → 지역명 본보기(npz) |
 | `tools/migrate_labels.py` | 클립을 새 경계로 다시 만들 때 옛 클립의 교전/사냥 라벨을 시간이 겹치는 새 클립으로 이관 |
+| `tools/backfill_portraits.py` | 루트 선택에서 자르지 않은 게임(옛 규칙·`portraitsSource` 없음)의 초상화를 풀영상 앞 165초의 루트 선택 화면에서 다시 잘라 `game.json`·게임 폴더 이미지·그 게임 클립의 `.thumbs` 사본을 바꿈(`[게임키 ...] [--games-dir] [--clips-dir] [--vod] [--force]`, 못 찾으면 옛 그림 유지) |
 | `tools/backfill_game_result.py` | 결과가 없거나 일반/랭크 `unknown`·순위 빈 게임의 결과를 풀영상 끝 30초로 다시 읽어 `game.json`·클립 메타를 채움(승패 없는 코발트 게임 포함) (`[게임키 ...] [--games-dir] [--clips-dir] [--force]`, 수동 고친 게임은 건너뜀) |
 | `tools/build_rank_templates.py` | 결과 화면 순위 숫자 본보기(npz) — `숫자=결과화면.png` 표본을 주면 만든다 |
 | `tools/backfill_day.py` | 이미 만든 클립의 일차·제목을 재처리 없이 채움 (클립 영상의 HUD 에서 읽음) |
