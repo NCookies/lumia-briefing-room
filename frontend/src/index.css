@@ -4,10 +4,52 @@
   color-scheme: dark;
 }
 
+@theme {
+  --color-zinc-50: #f5f8fa;
+  --color-zinc-100: #e9eef2;
+  --color-zinc-200: #d6dee4;
+  --color-zinc-300: #b6c2cb;
+  --color-zinc-400: #93a3af;
+  --color-zinc-500: #6f808d;
+  --color-zinc-600: #42525f;
+  --color-zinc-700: #2a3945;
+  --color-zinc-800: #18232d;
+  --color-zinc-900: #0f171e;
+  --color-zinc-950: #080d12;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+}
+
 body {
   margin: 0;
-  background: #16171d;
-  color: #e5e7eb;
+  background: #0b1117;
+  color: #e9eef2;
+}
+
+.font-hud {
+  font-family: 'Saira', system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.lb-header {
+  position: relative;
+  background: linear-gradient(180deg, #060a0e, #0f171e);
+}
+
+.lb-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, #00a8e8 0, #00a8e8 120px, rgba(0, 168, 232, 0.25) 360px, transparent 70%);
+}
+
+.lb-tab-on {
+  background: rgba(0, 168, 232, 0.14);
+  box-shadow: inset 0 -2px 0 #00a8e8;
 }
 
 .dual-range {

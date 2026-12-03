@@ -39,14 +39,14 @@ export function GameRow({ game: g, time, due, onOpen, onPin, rebuild, job, menu,
   return (
     <li
       data-game={g.key}
-      className="flex cursor-pointer items-stretch rounded-lg border border-zinc-700/60 bg-zinc-800/60 transition-colors hover:border-zinc-500 hover:bg-zinc-800"
+      className="flex cursor-pointer items-stretch rounded-lg border border-zinc-700/60 bg-zinc-800/60 transition-colors hover:border-sky-600/70 hover:bg-zinc-800"
       onClick={onOpen}
     >
       <div className={`w-1.5 shrink-0 rounded-l-lg ${barColor(g)}`} />
       <div className="flex flex-1 flex-wrap items-center gap-x-8 gap-y-2 px-4 py-3">
         <div className="w-20">
           <div
-            className={`text-xl font-bold ${g.matchResult?.placement === 1 || g.matchResult?.outcome === '승리' ? 'text-emerald-400' : 'text-zinc-200'}`}
+            className={`font-hud text-xl font-bold ${g.matchResult?.placement === 1 || g.matchResult?.outcome === '승리' ? 'text-emerald-400' : 'text-zinc-200'}`}
           >
             {gameHeadline(g.matchResult, g.recordingStopped)}
           </div>
@@ -61,7 +61,7 @@ export function GameRow({ game: g, time, due, onOpen, onPin, rebuild, job, menu,
         <div className="w-28">
           {g.matchResult?.kills != null && (
             <>
-              <div className="text-base font-bold text-zinc-100">
+              <div className="font-hud text-base font-bold text-zinc-100">
                 {g.matchResult.tk ?? '-'} / {g.matchResult.kills} / {g.matchResult.assists ?? '-'}
               </div>
               <div className="text-xs text-zinc-500">TK / K / A</div>

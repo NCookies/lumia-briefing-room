@@ -165,11 +165,11 @@ export default function App() {
         />
       )}
       {!firstRun && <LegacyStorageGate key={browserKey} onMoved={() => setBrowserKey((k) => k + 1)} />}
-      <header className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900/60 px-6 py-4">
+      <header className="lb-header flex items-center justify-between border-b border-zinc-800 px-6 py-4">
         <div className="flex items-center gap-6">
           <h1 className="text-xl font-semibold">
             루미아 브리핑룸
-            {version && <span className="ml-2 text-xs font-normal text-zinc-500">{version}</span>}
+            {version && <span className="font-hud ml-2 text-xs font-normal text-zinc-500">{version}</span>}
             <UpdateBadge />
           </h1>
           <nav className="flex gap-1 rounded-lg border border-zinc-700/50 bg-zinc-800/60 p-1" role="tablist">
@@ -181,7 +181,7 @@ export default function App() {
                 aria-selected={tab === t.id}
                 className={`rounded-md px-4 py-1.5 text-sm transition active:scale-95 ${
                   tab === t.id
-                    ? 'bg-zinc-600/70 font-semibold text-white shadow-sm'
+                    ? 'lb-tab-on font-semibold text-white'
                     : 'text-zinc-400 hover:bg-zinc-700/50 hover:text-zinc-100'
                 }`}
                 onClick={() => selectTab(t.id)}
