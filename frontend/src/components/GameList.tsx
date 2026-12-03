@@ -3,6 +3,7 @@ import { dayAnchorId, dayId, visibleCollapsed } from '../dayFold'
 import { groupByDay } from '../gameDays'
 import type { GameSummary } from '../games'
 import { getGames, setGamePinned } from '../gamesApi'
+import { trackStartup } from '../bootStartup'
 import { onlyDueGames } from '../cleanupPreview'
 import { formatAgo } from '../grouping'
 import { gameCountLabel } from '../listLoad'
@@ -80,7 +81,7 @@ export function GameList({
   const queryRef = useRef('')
   const load = useCallback(() => {
     const seq = ++loadSeq.current
-    getGames('steam', queryRef.current)
+    trackStartup('GAME_INDEX', getGames('steam', queryRef.current), (list) => String(list.length))
       .then((list) => seq === loadSeq.current && setGames(list))
       .catch((e: Error) => setError(e.message))
   }, [])

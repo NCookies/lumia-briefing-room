@@ -5,6 +5,7 @@ import { onlyDueGames } from '../cleanupPreview'
 import { dayAnchorId, dayId, visibleCollapsed } from '../dayFold'
 import type { GameSummary } from '../games'
 import { getGames, setGamePinned } from '../gamesApi'
+import { trackStartup } from '../bootStartup'
 import { useGameDelete } from '../useGameDelete'
 import { useGameEdit } from '../useGameEdit'
 import { formatBytes } from '../retention'
@@ -95,7 +96,7 @@ export function VodGameList({
   const queryRef = useRef('')
   const reloadGames = useCallback(() => {
     const seq = ++loadSeq.current
-    return getGames('vod', queryRef.current)
+    return trackStartup('GAME_INDEX', getGames('vod', queryRef.current), (list) => String(list.length))
       .then((list) => seq === loadSeq.current && setGames(list))
       .catch((e: Error) => setError(e.message))
   }, [])

@@ -7,8 +7,10 @@ import { LabelingProvider } from './components/LabelingProvider.tsx'
 import { ConfirmProvider } from './components/ConfirmProvider.tsx'
 import { UpdateProvider } from './components/UpdateProvider.tsx'
 import { installClientLog } from './clientLog.ts'
+import { startBoot } from './bootStartup.ts'
 
 installClientLog()
+startBoot()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

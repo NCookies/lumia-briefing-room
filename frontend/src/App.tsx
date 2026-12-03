@@ -21,6 +21,8 @@ import { LegacyTrashDialog } from './components/LegacyTrashDialog'
 import { getConfirmDelete, getDeleteMode, setConfirmDelete, setDeleteMode } from './exportApi'
 import type { DeleteMode } from './deleteConfirm'
 import { getFirstRun } from './onboardingApi'
+import { trackStartup } from './bootStartup'
+import { recordingNote } from './bootTimeline'
 import { isBackfillActive, progressPercent, type BackfillStatus } from './backfill'
 import { getBackfillStatus } from './backfillApi'
 import { getLegacyTrashCount } from './legacyTrashApi'
@@ -66,7 +68,7 @@ export default function App() {
   const [legacyTrashCount, setLegacyTrashCount] = useState(0)
 
   useEffect(() => {
-    getFirstRun()
+    trackStartup('STEAM_RECORDING', getFirstRun(), (info) => recordingNote(info.recording))
       .then((info) => setFirstRun(info.needed))
       .catch(() => {})
   }, [])
@@ -78,12 +80,11 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    getConfirmDelete()
-      .then(setConfirmDeleteState)
-      .catch(() => {})
-    getDeleteMode()
-      .then(setDeleteModeState)
-      .catch(() => {})
+    const confirm = getConfirmDelete()
+    const mode = getDeleteMode()
+    trackStartup('CONFIG', Promise.all([confirm, mode])).catch(() => {})
+    confirm.then(setConfirmDeleteState).catch(() => {})
+    mode.then(setDeleteModeState).catch(() => {})
   }, [])
 
   useEffect(() => {

@@ -87,7 +87,9 @@ def server(world, launch) -> Server:
 
 @pytest.fixture(scope="session")
 def browser_context_args(browser_context_args):
-    return {**browser_context_args, "viewport": {"width": 1440, "height": 900}, "locale": "ko-KR"}
+    """동작 줄이기(reduced motion)로 열어 시작 화면이 준비되는 대로 바로 닫힌다(시나리오마다 4.7초씩 기다리지 않게).
+    시작 화면 자체를 보는 시나리오는 `page.emulate_media(reduced_motion="no-preference")` 로 되돌린다."""
+    return {**browser_context_args, "viewport": {"width": 1440, "height": 900}, "locale": "ko-KR", "reduced_motion": "reduce"}
 
 
 @pytest.fixture

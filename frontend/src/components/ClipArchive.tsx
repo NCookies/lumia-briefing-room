@@ -9,6 +9,7 @@ import { deleteEntries, exportEntries, getLibrary, renameEntry, revealEntry, sea
 import { formatBytes } from '../retention'
 import { isSearching, matchLabel } from '../search'
 import { useSearch } from '../useSearch'
+import { trackStartup } from '../bootStartup'
 import { ArchivePopup } from './ArchivePopup'
 import { DeleteConfirmDialog } from './DeleteConfirmDialog'
 import { ExportDialog } from './ExportDialog'
@@ -68,7 +69,7 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
 
   const loadCategories = useCallback(
     () =>
-      getCategories()
+      trackStartup('GAME_INDEX', getCategories(), (list) => String(list.categories.reduce((sum, c) => sum + c.clipCount, 0)))
         .then((list) => {
           setEnabled(list.enabled)
           setCategories(list.categories)

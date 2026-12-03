@@ -4,8 +4,146 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>루미아 브리핑룸</title>
+    <link rel="preload" href="/fonts/Saira-var-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      @font-face{font-family:"Saira";src:url("/fonts/Saira-var-latin.woff2") format("woff2");font-weight:300 700;font-display:block}
+      :root{
+        --lb-cyan:#0aa8e6;--lb-cyan-hi:#00b7fd;--lb-title:#0b84b5;
+        --lb-line:#181b1f;--lb-line-hi:#444646;
+        --lb-box-top:#145972;--lb-box-bot:#1f3842;--lb-bracket:#0a90c6;
+        --lb-text:#2a4d6f;--lb-cursor:#33739a;--lb-conn:#2c697e;--lb-tri:#276880;
+        --lb-dec:#15405a;--lb-dec-dim:#0c2f43;
+        --lb-red:#c63c3d;--lb-tick:#3a3f44;
+      }
+      #boot,#boot *{box-sizing:border-box;margin:0;padding:0}
+      #boot{position:fixed;inset:0;z-index:1000;overflow:hidden;cursor:default;
+        font-family:"Saira",system-ui,sans-serif;font-weight:500;color:var(--lb-text);-webkit-font-smoothing:antialiased;user-select:none;
+        background:linear-gradient(180deg,#000 0%,#030505 14%,#060808 28%,#0f1012 49%,#16191f 69%,#1f2026 90%,#1f2228 100%)}
+      #boot::before{content:"";position:absolute;inset:0;pointer-events:none;
+        background:
+          repeating-linear-gradient(90deg,rgba(150,170,190,.045) 0 .11vh,transparent .11vh 8.3333vh),
+          repeating-linear-gradient(180deg,rgba(150,170,190,.045) 0 .11vh,transparent .11vh 8.3333vh);
+        background-position:calc(50% - 1.1vh) 0,0 6.5vh}
+      #boot:not(.live)>*{visibility:hidden}
+      #boot.intro{animation:lbBootIn .22s cubic-bezier(.2,.7,.3,1) both}
+      @keyframes lbBootIn{0%{filter:brightness(0)}55%{filter:brightness(1.35)}100%{filter:none}}
+      #boot .frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+      #boot .title{position:absolute;left:50%;top:8.6vh;transform:translate(-50%,-50%);display:flex;align-items:center;gap:3.8vh;white-space:nowrap}
+      #boot .title .sq{width:1.1vh;height:1.1vh;background:var(--lb-cyan-hi);box-shadow:0 0 .6vh rgba(0,183,253,.35)}
+      #boot .title .t{font-size:2.1vh;letter-spacing:.45em;margin-right:-.45em;color:var(--lb-title);line-height:1;clip-path:inset(0 calc(100% - var(--rev,100%)) 0 0)}
+      #boot .tree{position:absolute;left:50%;top:46vh;width:0;height:0;transition:transform .26s cubic-bezier(.25,.8,.3,1)}
+      #boot .box{position:absolute;height:4.6vh;transform-origin:left center;will-change:width,opacity}
+      #boot .box .body{position:absolute;inset:0;overflow:hidden;
+        background:linear-gradient(90deg,#02262e 0%,#06212b 40%,#0a2530 75%,#0d2731 100%);
+        border-top:.14vh solid var(--lb-box-top);border-bottom:.14vh solid var(--lb-box-bot);border-right:.1vh solid var(--lb-box-bot);
+        box-shadow:inset 0 0 1.6vh rgba(0,0,0,.25)}
+      #boot .box .body::before{content:"";position:absolute;inset:0;
+        background-image:radial-gradient(circle at 50% 50%,rgba(16,76,90,.95) 0 .06vh,transparent .085vh);background-size:.31vh .31vh;
+        -webkit-mask-image:linear-gradient(90deg,#000 0%,rgba(0,0,0,.85) 22%,rgba(0,0,0,.25) 48%,transparent 62%);
+        mask-image:linear-gradient(90deg,#000 0%,rgba(0,0,0,.85) 22%,rgba(0,0,0,.25) 48%,transparent 62%)}
+      #boot .box .brk{position:absolute;left:-.1vh;width:1.05vh;height:.95vh;border-left:.28vh solid var(--lb-bracket);filter:drop-shadow(0 0 .25vh rgba(10,160,220,.45))}
+      #boot .box .brk.t{top:-.2vh;border-top:.28vh solid var(--lb-bracket)}
+      #boot .box .brk.b{bottom:-.2vh;border-bottom:.28vh solid var(--lb-bracket)}
+      #boot .box .brk.r{left:auto;right:-.1vh;border-left:0;border-right:.28vh solid var(--lb-bracket)}
+      #boot .box .lside{position:absolute;left:0;top:.6vh;bottom:.6vh;width:.12vh;background:var(--lb-box-top)}
+      #boot .box .tri{position:absolute;right:.6vh;bottom:.55vh;width:1.3vh;height:1.3vh;background:var(--lb-tri);clip-path:polygon(100% 0,100% 100%,0 100%);transition:background .2s}
+      #boot .box .txt{position:absolute;left:3.8vh;top:0;height:100%;display:flex;align-items:center;font-size:2.55vh;letter-spacing:.13em;line-height:1;white-space:nowrap;color:var(--lb-text)}
+      #boot .box .txt span{display:block;clip-path:inset(-20% calc(100% - var(--w,0px)) -20% 0)}
+      #boot .box .cur{position:absolute;top:50%;width:.32vh;height:2.5vh;margin-top:-1.3vh;background:var(--lb-cursor);opacity:0}
+      #boot .box .st{position:absolute;right:3vh;top:0;height:100%;display:flex;align-items:center;font-size:1.35vh;letter-spacing:.3em;color:var(--lb-conn);opacity:0;transition:opacity .18s}
+      #boot .box .msg{position:absolute;left:3.8vh;top:5.3vh;font-size:1.5vh;letter-spacing:.22em;white-space:nowrap;color:var(--lb-red);opacity:.85}
+      #boot .box .msg span{display:block;clip-path:inset(-20% calc(100% - var(--w,0px)) -20% 0)}
+      #boot .box .acts{position:absolute;left:3.8vh;top:8.6vh;display:flex;gap:1.4vh}
+      #boot .box .acts button{font:inherit;font-size:1.45vh;letter-spacing:.2em;padding:.7vh 1.8vh;cursor:pointer;color:#3d82ab;
+        background:linear-gradient(90deg,#02262e,#06212b);border:.14vh solid var(--lb-box-top)}
+      #boot .box .acts button:hover,#boot .box .acts button:focus-visible{color:var(--lb-cyan-hi);border-color:var(--lb-cyan);outline:none}
+      #boot .box.done .tri{background:#2d8fb5}
+      #boot .box.fail .body{border-top-color:#7a2a30;border-bottom-color:#4a2428;border-right-color:#4a2428;background:linear-gradient(90deg,#2a0f14 0%,#1d0d11 60%,#200f13 100%)}
+      #boot .box.fail .body::before{background-image:radial-gradient(circle,rgba(120,34,40,.9) 0 .055vh,transparent .075vh)}
+      #boot .box.fail .brk{border-color:var(--lb-red);filter:drop-shadow(0 0 .25vh rgba(220,60,60,.5))}
+      #boot .box.fail .txt{color:#6f343b}
+      #boot .box.fail .tri{background:var(--lb-red)}
+      #boot .box.fail .st{color:var(--lb-red)}
+      #boot .marker{position:absolute;left:-1.85vh;top:.55vh;width:.55vh;height:3.5vh;background:#2c6980}
+      #boot .conn{position:absolute;border-left:.14vh solid var(--lb-conn);border-bottom:.14vh solid var(--lb-conn);pointer-events:none}
+      #boot .conn i{position:absolute;left:-.62vh;top:-.62vh;width:1.0vh;height:1.0vh;background:#24566a;border:.12vh solid #3b7e96;transform:rotate(45deg)}
+      #boot .ticks{position:absolute;left:50%;top:92vh;transform:translateX(-50%);display:flex;gap:.53vh;height:.9vh}
+      #boot .ticks i{display:block;width:.15vh;height:100%;background:var(--lb-tick);transition:background .25s}
+      #boot .ticks i.on{background:#1f86b0}
+      #boot .instr{position:absolute;top:16.7vh;height:66.7vh;width:auto;overflow:visible;pointer-events:none}
+      #boot .instL{left:2.1vh}
+      #boot .instR{right:1.3vh}
+      #boot .instr *{vector-effect:non-scaling-stroke}
+      #boot .hint{position:absolute;left:50%;top:87vh;transform:translate(-50%,-50%);font-size:1.4vh;letter-spacing:.5em;color:#2c5a73;opacity:0;transition:opacity .4s;pointer-events:none}
+      #boot.waiting .hint{opacity:1}
+      #boot.exit .tree{transition:transform .22s cubic-bezier(.5,0,.8,.4),opacity .22s linear;opacity:0}
+      #boot.exit .fadeable{transition:opacity .2s linear .08s;opacity:0}
+      @media (prefers-reduced-motion:reduce){#boot.intro{animation:none}#boot .tree{transition:none}}
+    </style>
   </head>
   <body>
+    <div id="boot" role="status" aria-busy="true" aria-label="루미아 브리핑룸을 여는 중">
+      <svg class="frame fadeable"></svg>
+      <div class="title fadeable"><i class="sq"></i><span class="t">LUMIA BRIEFING ROOM</span><i class="sq"></i></div>
+      <svg class="instr instL fadeable" viewBox="0 0 400 960" preserveAspectRatio="xMinYMin meet" fill="none" stroke-linejoin="miter" aria-hidden="true">
+        <g stroke="var(--lb-dec)" stroke-width="2.2"><path d="M12 12V0H382V12"/><path d="M12 453V465H382V453"/><path d="M12 620V608H382V620"/><path d="M12 926V938H382V926"/></g>
+        <g><rect x="32" y="42" width="44" height="3" fill="var(--lb-dec)"/><rect x="32" y="50" width="28" height="6" fill="var(--lb-dec)"/><path d="M32 60H110L150 88" stroke="var(--lb-dec)" stroke-width="2"/><rect x="147" y="85" width="6" height="6" fill="var(--lb-dec)"/></g>
+        <g stroke="var(--lb-dec-dim)" stroke-width="3.2">
+          <path d="M195 245L320 305L195 365L70 305Z"/>
+          <path class="isoL" d="M195 213L285 258L195 303L105 258Z"/>
+          <path class="isoL" d="M195 183L285 228L195 273L105 228Z"/>
+          <path class="isoL" d="M195 155L285 200L195 245L105 200Z"/>
+          <g class="isoTop"><path d="M195 90L320 158L195 226L70 158Z" stroke="#0f3a52"/><path d="M195 116L274 158L195 200L116 158Z" stroke-dasharray="16 10" stroke="#0f3a52"/></g>
+        </g>
+        <g stroke="var(--lb-dec)" stroke-width="2">
+          <path d="M38 398h-4v30h4M178 398h4v30h-4"/>
+          <g stroke-dasharray="13.5 2.2"><circle cx="58" cy="413" r="10"/><circle cx="90" cy="413" r="10"/><circle cx="122" cy="413" r="10"/><circle cx="154" cy="413" r="10"/></g>
+          <g class="tdots" stroke="none" fill="var(--lb-dec)"><circle cx="58" cy="413" r="3.5"/><circle cx="90" cy="413" r="3.5"/><circle cx="122" cy="413" r="3.5"/><circle cx="154" cy="413" r="3.5"/></g>
+        </g>
+        <defs>
+          <clipPath id="lbHatchClip"><rect x="12" y="495" width="370" height="86"/></clipPath>
+          <pattern id="lbHatchP" width="46" height="46" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="23" height="46" fill="#121c23"/></pattern>
+        </defs>
+        <rect x="12" y="495" width="370" height="86" fill="#0c1419"/>
+        <g clip-path="url(#lbHatchClip)"><rect class="hatch" x="-80" y="470" width="540" height="140" fill="url(#lbHatchP)"/></g>
+        <g stroke-width="2.4" fill="none"><polyline class="gA" stroke="#163a52"/><polyline class="gB" stroke="#12304a"/></g>
+      </svg>
+      <svg class="instr instR fadeable" viewBox="0 0 430 960" preserveAspectRatio="xMaxYMin meet" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="lbBarG" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#0f3a55"/><stop offset="1" stop-color="#0b2a3e"/></linearGradient>
+          <clipPath id="lbScanClip"><rect x="15" y="258" width="396" height="397"/></clipPath>
+          <pattern id="lbScanP" width="8" height="13" patternUnits="userSpaceOnUse"><rect width="8" height="5" fill="rgba(40,120,150,.13)"/></pattern>
+        </defs>
+        <g class="bars"></g>
+        <g stroke="var(--lb-dec)" stroke-width="2"><path d="M342 6h-6v136h6M408 6h6v136h-6"/></g>
+        <g class="dots"></g>
+        <rect x="15" y="190" width="396" height="35" stroke="var(--lb-dec)" stroke-width="2"/>
+        <g class="segs"></g>
+        <rect x="15" y="258" width="396" height="397" fill="#0c1820"/>
+        <g clip-path="url(#lbScanClip)">
+          <g stroke="#11303c" stroke-width="2" fill="none"><circle cx="250" cy="470" r="150"/><circle cx="250" cy="470" r="104"/><circle cx="250" cy="470" r="58" stroke-dasharray="6 6"/><path d="M250 300V640M80 470H420"/></g>
+          <g class="sweep"><path d="M250 470L250 320A150 150 0 0 1 356 364Z" fill="rgba(30,110,150,.09)"/><path d="M250 470L250 320" stroke="#184a5e" stroke-width="2"/></g>
+          <g class="blips" fill="#18536d"></g>
+          <rect x="15" y="258" width="396" height="397" fill="url(#lbScanP)"/>
+          <rect x="15" y="258" width="396" height="18" fill="rgba(28,90,120,.22)"/>
+          <g fill="none" stroke="#1d4a5d" stroke-width="2"><rect x="22" y="284" width="88" height="110" fill="rgba(8,20,26,.75)"/></g>
+          <g fill="#1d4a5d"><rect x="30" y="294" width="14" height="6"/><rect x="48" y="294" width="40" height="6" fill="#163a4a"/><rect x="30" y="308" width="14" height="6"/><rect x="48" y="308" width="30" height="6" fill="#163a4a"/><rect x="30" y="322" width="14" height="6"/><rect x="48" y="322" width="46" height="6" fill="#163a4a"/><rect x="30" y="336" width="14" height="6"/><rect x="48" y="336" width="22" height="6" fill="#163a4a"/><rect x="30" y="358" width="72" height="4" fill="#163a4a"/><rect x="30" y="368" width="54" height="4" fill="#163a4a"/></g>
+          <g class="rows"></g>
+        </g>
+        <g stroke="var(--lb-dec)" stroke-width="2"><path d="M21 710V698H405V710"/><path d="M21 936V948H405V936"/></g>
+        <g fill="var(--lb-dec)"><rect x="37" y="735" width="38" height="6"/><rect x="37" y="745" width="44" height="4" fill="#123448"/><rect x="37" y="754" width="30" height="4" fill="#123448"/><rect x="37" y="763" width="34" height="4" fill="#123448"/></g>
+        <g class="net" stroke="#174560" stroke-width="2.2"></g>
+      </svg>
+      <div class="tree"></div>
+      <div class="ticks fadeable"></div>
+      <div class="hint">CLICK TO SKIP</div>
+    </div>
+    <script>
+      setTimeout(function () {
+        var boot = document.getElementById('boot')
+        if (boot && !boot.classList.contains('live')) boot.remove()
+      }, 10000)
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
