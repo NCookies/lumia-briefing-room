@@ -168,9 +168,23 @@ export default function App() {
       <header className="lb-header flex h-[60px] items-center justify-between border-b border-zinc-800 px-6">
         <div className="flex items-center gap-10 self-stretch">
           <h1 className="flex items-center gap-3 whitespace-nowrap text-[17px] font-bold">
-            <svg aria-hidden viewBox="0 0 32 32" className="h-[30px] w-[30px] shrink-0">
-              <circle cx="16" cy="16" r="13.5" fill="#12305a" stroke="#4d8df0" strokeWidth="2.5" />
-              <path d="M13 10.5v11l9-5.5z" fill="#e9f3ff" />
+            <svg aria-hidden viewBox="0 0 100 100" className="h-[30px] w-[30px] shrink-0">
+              <defs>
+                <clipPath id="lbHeaderMarkClip">
+                  <circle cx="50" cy="50" r="42.5" />
+                </clipPath>
+              </defs>
+              <circle cx="50" cy="50" r="48" fill="#061820" />
+              <circle cx="50" cy="50" r="45.5" fill="#00b7fd" />
+              <circle cx="50" cy="50" r="40" fill="#061820" />
+              <g clipPath="url(#lbHeaderMarkClip)">
+                <path
+                  fill="#00b7fd"
+                  d="M50 4.5L62.2 37.5H56.2L50 20L43.8 37.5H37.8ZM10.5 35.5H89.5L86.3 39.8H13.7ZM14.7 41.8H85.3L82.1 46.1H17.9ZM18.9 48.1H81.1L77.9 52.4H22.1ZM34.5 50H42.5L29.5 93H17.5ZM65.5 50H57.5L70.5 93H82.5Z"
+                />
+                <path fill="#061820" d="M45.2 34.5H54.8L56.8 40.5H43.2ZM42.8 47H57.2L59 53.5H41Z" />
+              </g>
+              <path d="M44 62.5L58.5 71.5L44 80.5Z" fill="#dcf4ff" />
             </svg>
             루미아 브리핑룸
             <span className="font-hud flex flex-col text-left font-normal leading-tight">
