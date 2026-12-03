@@ -33,6 +33,13 @@
 - **확인 필요**: 개별 모델 파일의 재배포 조건은 별도로 확인해야 합니다
   (plan-deploy.md §7-3).
 
+## Saira 글꼴 (SIL Open Font License 1.1)
+
+- 포함 파일: `_internal/frontend/dist/fonts/Saira-var-latin.woff2` (시작 화면·불러오기 판의 영문 글자, 라틴 문자만 담은 가변 글꼴)
+- 라이선스 전문: 같은 폴더의 `OFL.txt` (저장소에서는 `frontend/public/fonts/OFL.txt`)
+- Copyright 2020 The Saira Project Authors — <https://github.com/Omnibus-Type/Saira>
+- 앱 안에서 로컬 파일로 쓰고 인터넷에서 받지 않습니다.
+
 ## 파이썬 패키지
 
 | 패키지 | 버전 | 라이선스 |

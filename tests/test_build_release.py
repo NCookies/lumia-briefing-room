@@ -327,3 +327,8 @@ def test_changelog_is_bundled_for_the_in_app_patch_notes(tmp_path: Path):
     root = _fake_tree(tmp_path)
     assert (str(root / "CHANGELOG.md"), ".") in build_release.data_specs(root)
     assert "CHANGELOG.md" in build_release.REQUIRED_IN_BUNDLE
+
+
+def test_bundled_boot_font_and_its_license_are_required_in_the_bundle():
+    assert "frontend/dist/fonts/Saira-var-latin.woff2" in build_release.REQUIRED_IN_BUNDLE
+    assert "frontend/dist/fonts/OFL.txt" in build_release.REQUIRED_IN_BUNDLE

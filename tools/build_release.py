@@ -46,6 +46,8 @@ REQUIRED_IN_BUNDLE = (
     f"data/templates/days/{MEASURED_NPZ}",
     "lumia_briefing_room/profiles/builtin/2560x1440.json",
     "frontend/dist/index.html",
+    "frontend/dist/fonts/Saira-var-latin.woff2",
+    "frontend/dist/fonts/OFL.txt",
     "docs/privacy.md",
     "CHANGELOG.md",
     "vendor/ffmpeg/ffmpeg.exe",
