@@ -27,6 +27,16 @@ def adopt_default_root(cfg: Config, config_path: Path | None) -> Config:
     return cfg
 
 
+def keep_cleanup_off_for_existing_data(cfg: Config, config_path: Path) -> Config:
+    """설정 파일이 없는데 옛 기본 폴더에 데이터가 있으면 새 설치가 아니라 이전 버전 사용자다. 새 기본값(자동 정리 켬)으로
+    그 데이터를 지우지 않게 이전 기본값(꺼짐)을 설정 파일에 남긴다. 새로 설치한 사용자는 `adopt_default_root` 가 기본값으로 저장한다."""
+    if config_path.exists() or suggested_root(cfg.paths) is not None or not uses_legacy_layout(cfg.paths):
+        return cfg
+    cfg.retention.auto_clean_enabled = False
+    save_config(cfg, config_path)
+    return cfg
+
+
 def migrate_legacy_layout(cfg: Config, center: NoticeCenter = notices) -> int:
     """옮긴 파일 수. 새 구조(`paths.root`)는 옮길 것이 없다. 옮기지 못해도 앱은 켜져야 하므로 예외 대신 알림을 올린다."""
     if not uses_legacy_layout(cfg.paths):

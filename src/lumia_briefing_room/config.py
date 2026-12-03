@@ -251,12 +251,17 @@ class EncodeConfig:
     thumbnail: ThumbnailConfig = field(default_factory=ThumbnailConfig)
 
 
+BUDGET_VERSION = 2  # 1 = 용량 한도가 풀영상만 센다, 2 = 풀영상 + `자동 보관` 클립
+_LEGACY_RETENTION = {"autoCleanEnabled": False, "maxTotalGb": 40.0}
+
+
 @dataclass
 class RetentionConfig:
     delete_mode: str = "permanent"
-    auto_clean_enabled: bool = False
+    auto_clean_enabled: bool = True
     max_age_days: int | None = None
-    max_total_gb: float | None = 40.0
+    max_total_gb: float | None = 50.0
+    budget_version: int = BUDGET_VERSION
     max_count: int | None = None
     protect_pinned: bool = True
     protect_tags: list[str] = field(default_factory=list)
@@ -421,7 +426,22 @@ def load_config(path: Path | None = None) -> Config:
     if not path.exists():
         return Config()
     data = json.loads(_read_retrying(path))
-    return dataclass_from_camel_dict(Config, data)
+    return dataclass_from_camel_dict(Config, migrate_retention(data))
+
+
+def migrate_retention(data: dict) -> dict:
+    """`budgetVersion` 이 없는 설정 = 용량 한도가 풀영상만 세던 버전에서 쓰던 설정.
+
+    빠진 값은 그때의 기본값(꺼짐·40GB)으로 채워 자동 정리가 몰래 켜지지 않게 하고, 켜 두었던 사용자는 새 규칙을 확인할 때까지
+    옛 규칙(1)으로 둔다. 꺼 두었던 사용자는 켤 때 확인 창을 거치므로 바로 새 규칙이다."""
+    retention = data.get("retention")
+    retention = dict(retention) if isinstance(retention, dict) else {}
+    if "budgetVersion" in retention:
+        return data
+    for key, value in _LEGACY_RETENTION.items():
+        retention.setdefault(key, value)
+    retention["budgetVersion"] = 1 if retention["autoCleanEnabled"] else BUDGET_VERSION
+    return {**data, "retention": retention}
 
 
 def save_config(cfg: Config, path: Path | None = None) -> None:

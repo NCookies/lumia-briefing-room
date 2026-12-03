@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from lumia_briefing_room import activity
 from lumia_briefing_room.api.app import create_app
 from lumia_briefing_room.config import Config, PathsConfig, load_config, resolve_paths, save_config
-from lumia_briefing_room.pipeline.library_startup import adopt_default_root
+from lumia_briefing_room.pipeline.library_startup import adopt_default_root, keep_cleanup_off_for_existing_data
 
 KEY = "20260928_160025"
 
@@ -69,6 +69,30 @@ def test_fresh_install_adopts_the_default_root_at_startup(tmp_path):
 def test_existing_user_keeps_legacy_layout_at_startup(tmp_path):
     cfg = Config(paths=PathsConfig(clips=tmp_path / "c", temp=tmp_path / "tmp"))
     assert adopt_default_root(cfg, tmp_path / "config.json").paths.root is None
+
+
+def test_fresh_install_saves_cleanup_on_with_the_new_budget(tmp_path):
+    path = tmp_path / "config.json"
+    cfg = keep_cleanup_off_for_existing_data(Config(paths=PathsConfig(temp=tmp_path / "tmp")), path)
+    adopt_default_root(cfg, path)
+    saved = load_config(path).retention
+    assert saved.auto_clean_enabled is True and saved.max_total_gb == 50.0 and saved.budget_version == 2
+
+
+def test_old_data_without_a_config_file_keeps_cleanup_off(tmp_path):
+    (tmp_path / "user" / "Videos" / "LumiaBriefingRoom" / "clips").mkdir(parents=True)
+    path = tmp_path / "config.json"
+    cfg = keep_cleanup_off_for_existing_data(Config(paths=PathsConfig(temp=tmp_path / "tmp")), path)
+    assert cfg.retention.auto_clean_enabled is False
+    assert load_config(path).retention.auto_clean_enabled is False
+
+
+def test_existing_config_file_is_left_alone_at_startup(tmp_path):
+    (tmp_path / "user" / "Videos" / "LumiaBriefingRoom" / "clips").mkdir(parents=True)
+    path = tmp_path / "config.json"
+    save_config(Config(), path)
+    cfg = keep_cleanup_off_for_existing_data(load_config(path), path)
+    assert cfg.retention.auto_clean_enabled is True
 
 
 def test_migrate_moves_videos_switches_config_and_keeps_clips_visible(tmp_path):

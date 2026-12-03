@@ -19,6 +19,7 @@ from lumia_briefing_room.api.clip_uid_startup import start_backfill_thread
 from lumia_briefing_room.api.static import find_frontend_dist, mount_static
 from lumia_briefing_room import startup
 from lumia_briefing_room.config import Config, load_config, resolve_config_path, resolve_paths
+from lumia_briefing_room.pipeline.library_startup import keep_cleanup_off_for_existing_data
 from lumia_briefing_room.pipeline.path_cache import cache as path_cache
 
 log = logging.getLogger("lumia_briefing_room.serve")
@@ -94,7 +95,7 @@ def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
 
     config_path = resolve_config_path(args.config)
-    cfg = load_config(config_path)
+    cfg = keep_cleanup_off_for_existing_data(load_config(config_path), config_path)
     app = build_app(cfg, config_path=config_path)
     server, thread = run_server_in_thread(app, host=args.host, port=args.port)
 

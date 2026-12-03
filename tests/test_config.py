@@ -26,8 +26,9 @@ def test_default_config_matches_spec_defaults():
     assert not hasattr(cfg.clip, "max_duration_sec")
     assert cfg.encode.proxy.enabled is False
     assert cfg.encode.thumbnail.enabled is True
-    assert cfg.retention.auto_clean_enabled is False
-    assert cfg.retention.max_total_gb == 40.0
+    assert cfg.retention.auto_clean_enabled is True
+    assert cfg.retention.max_total_gb == 50.0
+    assert cfg.retention.budget_version == 2
     assert cfg.retention.delete_mode == "permanent"
     assert cfg.retention.protect_tags == []
     assert cfg.ui.auto_start is True
@@ -98,6 +99,41 @@ def test_load_config_with_partial_json_keeps_other_defaults(tmp_path):
     assert cfg.filter.preset == "lost"
     assert cfg.filter.min_duration_sec == 4  # 명시 안 한 필드는 기본값
     assert cfg.clip.preroll_sec == 5  # 다른 섹션도 그대로
+
+
+def _write(path, data):
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def test_existing_config_without_budget_version_keeps_cleanup_off_when_it_never_chose(tmp_path):
+    cfg = load_config(_write(tmp_path / "config.json", {"filter": {"preset": "all"}}))
+    assert cfg.retention.auto_clean_enabled is False
+    assert cfg.retention.max_total_gb == 40.0
+    assert cfg.retention.budget_version == 2
+
+
+def test_existing_config_with_cleanup_off_moves_to_the_new_rule_but_stays_off(tmp_path):
+    cfg = load_config(_write(tmp_path / "config.json", {"retention": {"autoCleanEnabled": False, "maxTotalGb": 40}}))
+    assert cfg.retention.auto_clean_enabled is False
+    assert cfg.retention.max_total_gb == 40
+    assert cfg.retention.budget_version == 2
+
+
+def test_existing_config_with_cleanup_on_stays_on_the_old_rule_until_confirmed(tmp_path):
+    cfg = load_config(_write(tmp_path / "config.json", {"retention": {"autoCleanEnabled": True, "maxTotalGb": 30}}))
+    assert cfg.retention.auto_clean_enabled is True
+    assert cfg.retention.max_total_gb == 30
+    assert cfg.retention.budget_version == 1
+
+
+def test_saved_budget_version_is_kept(tmp_path):
+    path = tmp_path / "config.json"
+    cfg = Config()
+    cfg.retention.budget_version = 1
+    save_config(cfg, path)
+    assert load_config(path).retention.budget_version == 1
+    assert json.loads(path.read_text(encoding="utf-8"))["retention"]["budgetVersion"] == 1
 
 
 def test_resolve_paths_fills_defaults_when_unset():

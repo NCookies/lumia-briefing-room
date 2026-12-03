@@ -72,17 +72,20 @@
 | `encode.thumbnail.enabled` / `encode.thumbnail.offsetRatio` / `encode.thumbnail.width` | `true` / 0.35 / 480 | |
 | `encode.reencode` | `false` | 미사용 |
 
-## 보관·자동 정리 `retention.*` (스팀 게임의 풀영상만)
+## 보관·자동 정리 `retention.*` (풀영상 + `자동 보관` 클립)
 
 | 키 | 기본값 | 설명 |
 |---|---|---|
-| `retention.autoCleanEnabled` | `false` | 대상은 풀영상. 저장한 클립은 대상이 아니다. 켤 때 확인 창이 뜬다 |
-| `retention.maxAgeDays` / `retention.maxTotalGb` / `retention.maxCount` | `null` / `40` / `null` | 기준별, `null` = 미적용 |
+| `retention.autoCleanEnabled` | `true` | 대상은 풀영상(스팀·영상 파일)과 `자동 보관` 카테고리의 클립. `보관함`·사용자 카테고리의 클립은 대상이 아니다. 옵션에서 켤 때 확인 창이 뜬다. 새 설치만 켜져 있다 — 아래 "이전 버전 설정" |
+| `retention.maxAgeDays` / `retention.maxTotalGb` / `retention.maxCount` | `null` / `50` / `null` | 기준별, `null` = 미적용. 나이·개수는 풀영상에만, 총 용량은 풀영상 + `자동 보관` 클립 합계에 적용한다([pipeline.md §9](pipeline.md)) |
+| `retention.budgetVersion` | `2` | 총 용량 한도가 무엇을 세는지. `1` = 풀영상만(이전 버전 규칙), `2` = 풀영상 + `자동 보관` 클립. 옵션 화면에는 없다 |
 | `retention.deleteMode` | `permanent` | 자동 정리 전용(`recycle`/`permanent`) |
 | `retention.protectPinned` | `true` | `game.json` 의 `pinned` |
 | `retention.protectTags` | `[]` | 후보 태그 중 하나라도 있으면 그 게임의 풀영상을 보호. 기본은 고정만 보호 |
 | `retention.preserveBeforeDelete` | `false` | 켜면 자동 정리가 풀영상을 지우기 직전, 그 게임의 확실한 후보(킬·어시·사망) 중 아직 저장 안 된 것을 클립으로 남긴다. 하나라도 못 남기면 그 풀영상은 이번에 지우지 않는다 |
 | `retention.keepGameRecords` | `true` | 클립이 다 지워진 경기 요약·결과표를 `.games` 에 남김 |
+
+**이전 버전 설정**(`config.migrate_retention`, 읽을 때마다 — 저장하면 `budgetVersion` 이 남는다): 설정 파일에 `retention.budgetVersion` 이 없으면 이전 버전이 쓴 설정이다. 빠진 `autoCleanEnabled`·`maxTotalGb` 는 이전 기본값(꺼짐·40GB)으로 채워 새 기본값으로 자동 정리가 몰래 켜지지 않게 하고, 켜 두었던 사용자는 `budgetVersion=1`(풀영상만 세는 옛 규칙)로 둔다 — 새 규칙의 미리보기를 보고 확인할 때까지 업데이트만으로 `자동 보관` 클립이 지워지지 않는다. 꺼 두었던 사용자는 `2` 로 두되 꺼진 그대로다(켤 때 확인 창이 새 규칙의 미리보기를 보인다). 설정 파일이 아예 없는데 옛 기본 폴더(`%USERPROFILE%\Videos\LumiaBriefingRoom\clips`)가 있으면(설정을 한 번도 저장하지 않은 이전 사용자) 앱이 켜질 때 `keep_cleanup_off_for_existing_data` 가 꺼짐으로 저장한다.
 
 ## 내보내기 `export.*` — 전부 미사용 (지금 저장은 mp4 만 복사)
 
