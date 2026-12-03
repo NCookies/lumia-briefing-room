@@ -83,6 +83,37 @@ def test_make_on_open_starts_server_once_and_opens_browser(monkeypatch):
     assert opened == ["http://lumia-briefingroom.localhost:8123/"] * 2
 
 
+def _stub_server(monkeypatch):
+    monkeypatch.setattr("lumia_briefing_room.cli.app.serve_cli.build_app", lambda cfg, *, config_path=None: "app")
+    monkeypatch.setattr(
+        "lumia_briefing_room.cli.app.serve_cli.run_server_in_thread", lambda app, *, host, port: ("s", "t")
+    )
+    monkeypatch.setattr("lumia_briefing_room.cli.app.serve_cli.wait_until_started", lambda server, **kw: True)
+    monkeypatch.setattr("lumia_briefing_room.cli.app.load_config", lambda path: "cfg")
+
+
+def test_make_on_open_uses_the_window_when_given_and_in_browser_escapes_to_the_browser(monkeypatch):
+    _stub_server(monkeypatch)
+    windows, browsers = [], []
+    on_open = make_on_open(port=8123, open_browser=browsers.append, open_window=windows.append)
+
+    on_open()
+    on_open.in_browser()
+
+    assert windows == ["http://lumia-briefingroom.localhost:8123/"]
+    assert browsers == ["http://lumia-briefingroom.localhost:8123/"]
+
+
+def test_ui_window_target_is_read_before_anything_else():
+    from lumia_briefing_room.cli.app import build_app_parser, ui_window_target
+
+    assert ui_window_target(["--ui-window", "http://x.localhost/"]) == "http://x.localhost/"
+    assert ui_window_target(["--ui-window=http://x.localhost/"]) == "http://x.localhost/"
+    assert ui_window_target(["--open-ui"]) is None
+    assert ui_window_target(["--ui-window"]) is None
+    assert build_app_parser().parse_args(["--ui-window", "u"]).ui_window == "u"
+
+
 def test_watch_controller_toggle_starts_and_stops(monkeypatch):
     import threading
     import time

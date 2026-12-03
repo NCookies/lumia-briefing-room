@@ -219,7 +219,8 @@ def test_no_second_window_when_the_old_tab_reloaded_itself():
 def test_first_run_notice_tells_where_the_app_lives_and_what_happens_next():
     message, title = cli_app.first_run_notice()
     assert title == "루미아 브리핑룸"
-    assert "브라우저" in message and "아이콘" in message
+    assert "첫 화면" in message and "아이콘" in message
+    assert "브라우저" not in message
 
 
 def test_announce_first_run_notifies_only_while_the_first_run_screen_is_still_needed(tmp_path):

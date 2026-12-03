@@ -61,7 +61,7 @@
 | 영상 | ffmpeg subprocess, **LGPL 빌드 번들** | |
 | 백엔드 | FastAPI, 127.0.0.1 전용 | |
 | 프론트 | React + TypeScript + Vite + Tailwind | 정적 빌드를 FastAPI 가 서빙 |
-| 셸 | 트레이(pystray) + 기본 브라우저 | pywebview 는 독립 실행에서만 |
+| 셸 | 트레이(pystray) + 전용 창(pywebview·WebView2, 별도 프로세스) | 실패하면 기본 브라우저, `ui.shell=browser` 로 강제 |
 | 패키징 | PyInstaller `--onedir` + Inno Setup | |
 | 배포 | GitHub Releases(Actions 자동화) | |
 | 수신 서버 | FastAPI + Docker on OCI(Terraform) | 코드 `server/receiver/` |

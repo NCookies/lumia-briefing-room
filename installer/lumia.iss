@@ -57,7 +57,7 @@ WizardStyle=modern
 Name: "korean"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-FinishedLabel={#AppName} 설치가 끝났습니다.%n%n프로그램이 자동으로 시작되고, 몇 초 뒤 브라우저에 첫 화면이 열립니다. 화면이 열리지 않으면 작업표시줄 오른쪽 아래(숨겨진 아이콘 ∧ 안)의 아이콘을 눌러 주세요.
+FinishedLabel={#AppName} 설치가 끝났습니다.%n%n프로그램이 자동으로 시작되고, 몇 초 뒤 첫 화면 창이 열립니다. 화면이 열리지 않으면 작업표시줄 오른쪽 아래(숨겨진 아이콘 ∧ 안)의 아이콘을 눌러 주세요.
 
 [Tasks]
 Name: "desktopicon"; Description: "바탕화면에 바로가기 만들기"; GroupDescription: "추가 작업:"; Flags: unchecked

@@ -96,6 +96,18 @@ def test_build_icon_has_title_and_menu():
     assert len(list(icon.menu)) == 4  # 열기, 감시중, 구분선, 종료
 
 
+def test_menu_has_open_in_browser_item_right_after_open_when_provided():
+    calls = []
+    menu = build_menu(
+        on_open=lambda: None, on_toggle_watch=lambda: None, watch_enabled=lambda: False,
+        on_quit=lambda: None, on_open_browser=lambda: calls.append("browser"),
+    )
+    items = list(menu)
+    assert [items[0].text, items[1].text, items[2].text] == ["루미아 브리핑룸 열기", "브라우저에서 열기", "감시 중"]
+    items[1](None)
+    assert calls == ["browser"]
+
+
 def test_menu_has_open_logs_item_before_separator_when_provided():
     calls = []
     menu = build_menu(

@@ -27,6 +27,7 @@ from lumia_briefing_room.pipeline.watch_failures import WatchFailureTracker
 from lumia_briefing_room.pipeline.disk_alert import check_and_notify
 from lumia_briefing_room.pipeline.notices import notices
 from lumia_briefing_room.tray import build_icon
+from lumia_briefing_room.ui_window import UiWindowLauncher, allow_any_foreground
 
 log = logging.getLogger("lumia_briefing_room.app")
 
@@ -86,13 +87,12 @@ def make_on_open(
     on_recording_root_changed=None,
     on_update_launched=None,
     watch_failures: WatchFailureTracker | None = None,
+    open_window=None,
 ):
-    """트레이 "열기": 서버를 (최초 1회만) 띄우고 브라우저로 연다.
+    """트레이 "열기": 서버를 (최초 1회만) 띄우고 화면을 연다.
 
-    pystray 의 icon.run() 이 이미 메인 스레드를 쓰고 있어 pywebview 의
-    webview.start() 를 여기서 같이 호출할 수 없다(둘 다 메인 스레드를 요구) —
-    그래서 트레이 경로는 항상 기본 브라우저를 연다. 전용 창(pywebview)이 필요하면
-    `python -m lumia_briefing_room.cli.serve` 를 독립 실행한다 (plan-ui.md §4-1).
+    `open_window`(전용 창, `ui_window.UiWindowLauncher.open`)가 있으면 그것으로, 없으면 기본 브라우저로 연다.
+    `on_open.in_browser` 는 설정과 무관하게 기본 브라우저로 연다(트레이 "브라우저에서 열기").
     """
     state: dict = {}
     start_lock = threading.Lock()
@@ -122,17 +122,23 @@ def make_on_open(
 
     def on_open() -> None:
         ensure_server()
+        (open_window or open_browser)(access_url(port))
+
+    def in_browser() -> None:
+        ensure_server()
         open_browser(access_url(port))
 
     on_open.ensure_server = ensure_server
     on_open.client_hits = client_hits
+    on_open.in_browser = in_browser
     return on_open
 
 
 def open_after_update(on_open, *, wait_sec: float = 8.0, poll_sec: float = 0.5, sleep=time.sleep) -> None:
-    """업데이트 뒤 서버를 띄우고, 열려 있던 탭이 스스로 돌아오지 않으면 브라우저 창을 직접 연다.
+    """업데이트 뒤 서버를 띄우고, 열려 있던 브라우저 탭이 스스로 돌아오지 않으면 화면을 직접 연다.
 
     옛 탭은 서버가 되살아나면 스스로 새로고침하므로 그 요청이 들어오면 창을 또 열지 않는다(중복 방지).
+    전용 창은 앱이 종료될 때 같이 닫히므로 탭 요청이 없으면 8초 뒤 다시 열린다.
     """
     on_open.ensure_server()
     waited = 0.0
@@ -141,7 +147,7 @@ def open_after_update(on_open, *, wait_sec: float = 8.0, poll_sec: float = 0.5, 
             return
         sleep(poll_sec)
         waited += poll_sec
-    log.info("업데이트 뒤 열려 있던 화면이 없어 브라우저를 연다")
+    log.info("업데이트 뒤 열려 있던 화면이 없어 화면을 연다")
     on_open()
 
 
@@ -247,7 +253,7 @@ def update_notice(release: dict) -> tuple[str, str]:
 
 def first_run_notice() -> tuple[str, str]:
     return (
-        "루미아 브리핑룸이 실행됐습니다. 곧 브라우저에 첫 화면이 열립니다. 열리지 않으면 작업표시줄 오른쪽 아래(∧ 안)의 아이콘을 눌러 주세요.",
+        "루미아 브리핑룸이 실행됐습니다. 곧 첫 화면이 열립니다. 열리지 않으면 작업표시줄 오른쪽 아래(∧ 안)의 아이콘을 눌러 주세요.",
         "루미아 브리핑룸",
     )
 
@@ -313,14 +319,49 @@ def build_app_parser():
     parser.add_argument(
         "--start-server",
         action="store_true",
-        help="브라우저는 열지 않고 열람 서버만 먼저 띄운다(업데이트 뒤 재시작에서 열려 있던 탭이 되살아나게 한다)",
+        help="화면은 열지 않고 열람 서버만 먼저 띄운다(업데이트 뒤 재시작에서 열려 있던 브라우저 탭이 되살아나게 한다)",
     )
     parser.add_argument("--selftest", action="store_true", help="번들 리소스를 점검하고 보고서를 남긴다")
     parser.add_argument("--quiet", action="store_true", help="--selftest 보고서를 자동으로 열지 않는다")
+    parser.add_argument(
+        "--ui-window", metavar="URL", default=None,
+        help="(앱이 내부적으로 쓴다) 주소를 전용 창으로만 띄우는 창 프로세스로 실행한다",
+    )
     return parser
 
 
+def ui_window_target(argv: list[str]) -> str | None:
+    """창 프로세스는 트레이·감시·중복 실행 확인을 하나도 하지 않으므로 다른 처리보다 먼저 가른다."""
+    for i, arg in enumerate(argv):
+        if arg.startswith("--ui-window="):
+            return arg.split("=", 1)[1] or None
+        if arg == "--ui-window":
+            return argv[i + 1] if i + 1 < len(argv) else None
+    return None
+
+
+def run_ui_window_process(url: str) -> None:
+    from lumia_briefing_room import ui_window
+    from lumia_briefing_room.logsetup import setup_file_logging
+
+    handler = setup_file_logging(default_log_path().with_name("ui-window.log"))
+    logging.getLogger("pywebview").addHandler(handler)
+    startup.install_excepthooks()
+    try:
+        code = ui_window.run_window(url)
+    except Exception:
+        log.exception("전용 창 프로세스가 예외로 끝났다")
+        code = ui_window.EXIT_FAILED
+    logging.shutdown()
+    # 표준 입력을 읽던 스레드가 남아 있으면 인터프리터 정리 단계에서 멈출 수 있어 바로 끝낸다.
+    os._exit(code)
+
+
 def main(argv: list[str] | None = None) -> None:
+    target = ui_window_target(sys.argv[1:] if argv is None else argv)
+    if target:
+        run_ui_window_process(target)
+        return
     startup.setup_logging()
     startup.install_excepthooks()
     parser = build_app_parser()
@@ -333,6 +374,7 @@ def main(argv: list[str] | None = None) -> None:
     instance = SingleInstance()
     if not instance.acquire():
         log.info("이미 실행 중이다 - 떠 있는 앱의 UI 를 열고 종료한다")
+        allow_any_foreground()
         instance.signal_existing()
         return
     try:
@@ -363,6 +405,7 @@ def _run_app(args, instance: SingleInstance) -> None:
     ).start()
     start_telemetry(resolve_config_path(args.config))
 
+    window = UiWindowLauncher(shell=lambda: _shell_setting(args.config, cfg.ui.shell))
     on_open = make_on_open(
         host="127.0.0.1",
         port=resolve_port(cfg.ui.port),
@@ -370,6 +413,7 @@ def _run_app(args, instance: SingleInstance) -> None:
         watch_failures=watch_failures,
         on_recording_root_changed=on_toggle_watch.restart,
         on_update_launched=quit_after_update_launch(lambda: _on_quit()),
+        open_window=window.open,
     )
 
     instance.listen(on_open)
@@ -390,6 +434,7 @@ def _run_app(args, instance: SingleInstance) -> None:
         watch_enabled=watch_enabled,
         on_quit=lambda: _on_quit(),
         on_open_logs=open_logs_folder,
+        on_open_browser=on_open.in_browser,
     )
     _icon_ref["icon"] = icon
 
@@ -403,7 +448,18 @@ def _run_app(args, instance: SingleInstance) -> None:
             notify=lambda release: tray_icon.notify(*update_notice(release)),
         )
 
-    icon.run(setup=on_tray_ready)
+    try:
+        icon.run(setup=on_tray_ready)
+    finally:
+        window.close()
+
+
+def _shell_setting(config_path, fallback: str) -> str:
+    """옵션 화면에 없는 키라 설정 파일을 손으로 고칠 수 있다. 재시작 없이 다음 "열기"부터 따른다."""
+    try:
+        return load_config(config_path).ui.shell
+    except Exception:
+        return fallback
 
 
 _icon_ref: dict = {}

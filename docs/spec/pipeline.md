@@ -142,7 +142,7 @@ Player.log 폴링 ─ 경기 경계(GAME→LOBBY) ─▶ 녹화 세션 결정(�
 ## 10. 트레이 앱 (`cli/app.py`)
 
 - 트레이(메인 스레드) + 감시(데몬 스레드) + 열람 서버(첫 "열기" 때 기동, 이후 재사용)를 한 프로세스로.
-- 트레이 "열기"는 **항상 기본 브라우저**를 연다(pystray 가 메인 스레드를 점유해 pywebview 와 충돌). 전용 창은 `cli.serve` 독립 실행에서만.
+- 트레이 "열기"는 **전용 창**(별도 창 프로세스, [ui.md §1](ui.md)), "브라우저에서 열기"는 기본 브라우저. 시작 시 자동 열기·`--open-ui`·두 번째 실행·업데이트 뒤 다시 열기도 같은 "열기"를 탄다.
 - 로그인 자동 시작(`autostart.py`, `HKCU\…\Run\LumiaBriefingRoom`): 빌드본이면 exe 경로, 소스면 `python -m lumia_briefing_room.cli.app`. 시작할 때마다 현재 명령으로 덮어쓴다.
 - 중복 실행 방지(`single_instance.py`, 뮤텍스): 두 번째 실행은 기존 앱의 UI 를 열고 종료. 개발 앱과 빌드본이 뮤텍스를 공유한다(동시 실행은 `LUMIA_PROFILE` 로 분리 — `run-parallel.bat`).
 - `app.lowPriority`: 앱 전체와 자식 ffmpeg 를 BELOW_NORMAL 로 돌려 게임 프레임 저하를 줄인다.

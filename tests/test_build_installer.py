@@ -145,4 +145,5 @@ def test_installer_script_starts_the_app_and_opens_its_screen_after_an_interacti
 def test_installer_script_finish_page_says_the_app_is_starting_and_where_to_find_it():
     finished = [line for line in _directives() if line.startswith("FinishedLabel=")]
     assert len(finished) == 1
-    assert "브라우저" in finished[0] and "아이콘" in finished[0]
+    assert "첫 화면" in finished[0] and "아이콘" in finished[0]
+    assert "브라우저" not in finished[0]

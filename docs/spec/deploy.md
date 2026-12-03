@@ -31,7 +31,7 @@
 - `--onefile` 은 느리고 오탐이 심해 `--onedir`. `--noconsole`: 파일 로그만 쓰고 `sys.excepthook`·`threading.excepthook` 으로 예외를 파일에 남긴다. 시작 실패는 메시지 상자.
 - 번들에는 `templates/*/*.npz` 와 프로필만 넣는다. `verify_bundle` 이 `_samples`·`*_labels.jsonl` 이 들어가면 실패시킨다. rapidocr 는 실제로 여는 모델 4개만(안 쓰는 `PP-OCRv6_rec_small`·opencv videoio DLL 제외) → 약 400MB.
 - pystray(LGPL v3)는 `tools/pyi_hooks/hook-pystray.py` 로 `_internal/pystray/*.py` 로 풀어 교체 가능하게 한다.
-- `--selftest`: 번들 리소스·OCR·ffmpeg·프록시 인코더 등 점검.
+- `--selftest`: 번들 리소스·OCR·ffmpeg·프록시 인코더·전용 창(pywebview `edgechromium` 백엔드·pythonnet·WebView2 interop DLL을 실제로 불러 보고 런타임 버전을 적는다, 런타임이 없는 PC 는 브라우저로 열리므로 실패가 아님) 등 점검.
 - 설치기(`installer/lumia.iss`): 사용자 영역(`%LOCALAPPDATA%\Programs\LumiaBriefingRoom`, 관리자 권한 없음), 설치 직후 `--open-ui` 로 앱을 띄우고 마침 화면에 안내, 트레이 알림. 제거 시 자동 시작 값 삭제·실행 중 앱 종료·설정 삭제 여부 질문(무인 제거는 묻지 않음)·**클립 폴더는 남김**. `THIRD_PARTY_NOTICES` 동봉. 조용한 설치일 때 진행 창을 최상위로 올린다(`ShowProgressOnTop`). `/RELAUNCH=1` 이면 설치 뒤 앱을 `--start-server` 로 다시 띄운다.
 - 코드 서명 없음 → SmartScreen 경고(안내로 대응). Windows Defender 가 `Wacatac.C!ml`(머신러닝 추정)로 격리한 사례가 있어 README 에 허용 방법을 적었다.
 
@@ -61,7 +61,7 @@
 - 설치(`POST /api/update/install`): `%LOCALAPPDATA%\LumiaBriefingRoom\updates\` 에 `.part` 로 받으며 SHA-256 계산 → **`.sha256` 과 다르면 지우고 실행하지 않는다**(서명 없는 배포의 유일한 무결성 확인) → 앱을 **먼저 종료한 뒤** `/SILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1` 로 설치기 실행(`cli/app.py::DeferredInstaller`). 개발 모드(비 exe)는 실행하지 않는다.
   - 설치기는 실행 중인 앱(`AppMutex`)을 보면 조용한 모드에서 바로 중단한다 — 앱이 살아 있을 때 띄우면 **겉으로 성공처럼 보이고 실제로는 설치되지 않는다**(0.1.4 실사고. 0.1.4 앱은 버튼으로 못 올라가 0.1.5 를 직접 설치해야 했다).
   - 앱의 작업 개체가 설치기까지 죽이지 않게 `BREAKAWAY_OK` + `CREATE_BREAKAWAY_FROM_JOB`.
-  - 설치기가 앱을 `--start-server` 로 다시 띄워 열려 있던 탭이 자동 새로고침된다. 8초 안에 탭 요청이 없으면 브라우저를 직접 연다. `pendingUpdate` 를 남겨 새 버전이 뜨면 "업데이트가 완료되었습니다 vA → vB" 창을 한 번(`POST /api/update/ack`).
+  - 설치기가 앱을 `--start-server` 로 다시 띄워 열려 있던 브라우저 탭이 자동 새로고침된다. 8초 안에 탭 요청이 없으면 화면(전용 창)을 직접 연다 — 전용 창은 앱 종료 때 같이 닫히므로(설치기가 파일을 바꾸기 전) 창으로 쓰던 사용자는 8초 뒤 창이 다시 뜬다. `pendingUpdate` 를 남겨 새 버전이 뜨면 "업데이트가 완료되었습니다 vA → vB" 창을 한 번(`POST /api/update/ack`).
 - 로컬 시험: `tools/fake_release_server.py` + `LUMIA_UPDATE_API_URL`·`LUMIA_UPDATE_DOWNLOAD_PREFIX`(둘 다 루프백일 때만 적용) — [DEVELOPMENT.md](../DEVELOPMENT.md).
 
 ## 5. 라벨·오류 로그 전송 (`telemetry/`)

@@ -101,7 +101,7 @@
 | `ui.autoStart` | `true` | 레지스트리 Run 키. 저장 즉시 반영 |
 | `ui.deleteMode` | `recycle` | 수동 삭제 방식 |
 | `ui.confirmDelete` | `true` | 삭제 확인 창 |
-| `ui.shell` | `webview` | `cli.serve` 독립 실행에서만 의미 |
+| `ui.shell` | `webview` | 화면을 여는 곳. `webview` = 전용 창(실패하면 브라우저), `browser` = 늘 기본 브라우저. 옵션 화면에는 없고, 재시작 없이 다음 "열기"부터 따른다 |
 | `ui.defaultView`, `ui.titleTemplate`, `ui.language`, `ui.theme` | | 미사용 |
 
 ## 앱 `app.*`, 플레이어 `player.*`

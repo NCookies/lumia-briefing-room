@@ -24,10 +24,13 @@ def build_menu(
     watch_enabled: Callable[[], bool],
     on_quit: Callable[[], None],
     on_open_logs: Callable[[], None] | None = None,
+    on_open_browser: Callable[[], None] | None = None,
 ) -> pystray.Menu:
     """SPEC §7.2.1: "트레이 아이콘에 감시 중 상태를 표시"를 체크마크로 반영한다."""
-    items = [
-        pystray.MenuItem("루미아 브리핑룸 열기", lambda icon, item: on_open(), default=True),
+    items = [pystray.MenuItem("루미아 브리핑룸 열기", lambda icon, item: on_open(), default=True)]
+    if on_open_browser is not None:
+        items.append(pystray.MenuItem("브라우저에서 열기", lambda icon, item: on_open_browser()))
+    items += [
         pystray.MenuItem(
             "감시 중",
             lambda icon, item: on_toggle_watch(),
@@ -46,6 +49,7 @@ def build_icon(
     watch_enabled: Callable[[], bool],
     on_quit: Callable[[], None],
     on_open_logs: Callable[[], None] | None = None,
+    on_open_browser: Callable[[], None] | None = None,
     title: str = "루미아 브리핑룸",
 ) -> pystray.Icon:
     return pystray.Icon(
@@ -58,5 +62,6 @@ def build_icon(
             watch_enabled=watch_enabled,
             on_quit=on_quit,
             on_open_logs=on_open_logs,
+            on_open_browser=on_open_browser,
         ),
     )
