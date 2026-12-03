@@ -225,5 +225,6 @@ result.jpg / portrait_{me,teammate1,teammate2}.jpg   클립 쪽 썸네일 폴더
 - **부족 기준** = 여유 공간 < `max(예상 × 5, paths.minFreeGb)`. 문구는 남은 GB 와 해결책(풀영상 자동 정리 한도, 오래된 풀영상, 저장한 클립 정리)을 같이 준다.
 - **재는 때**: 앱 시작(트레이 준비 뒤 백그라운드)과 게임 하나를 처리하기 직전(`cli/watch.py::make_processor`). 부족하면 `NoticeCenter`(메모리)에 `disk_low` 를 올리고 **트레이 알림**을 띄운다(같은 내용은 한 번만, 남은 GB 가 바뀌면 다시). 충분해지면 알림을 거둔다.
 - 풀영상 컷이 실패하면 `full_video_failed` 알림(원인 문구 포함)을 올린다.
+- **디스크가 꽉 차 쓰기가 실패해도 0바이트 파일을 정상 파일처럼 남기지 않는다**(`pipeline/safe_write.py`): `game.json`·영상 파일 색인·풀영상 삭제 표시는 `<이름>.tmp` 에 쓴 뒤 바꿔치기하고 실패하면 임시 파일을 지운다(옛 기록은 그대로), 결과표·초상화 이미지도 같은 방식, 게임 폴더로 복사하는 이미지는 실패하면 반쯤 쓴 파일을 지운다(2026-11-17 실측: 꽉 찬 디스크에서 0바이트 `game.json.tmp`·`result.jpg`·초상화가 남아 게임이 목록에서 사라지거나 빈 그림으로 보였다).
 - API: `GET /api/disk`(여유 GB·경고 여부·권장 50~100GB 미만 여부, 잴 수 없으면 `available:false`), `GET /api/notices`, `POST /api/notices/{kind}/dismiss`, `GET /api/first-run` 에 `disk` 포함.
 

@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import TypeVar
 
 from lumia_briefing_room.detect.types import CombatInterval
+from lumia_briefing_room.pipeline import safe_write
 
 GAME_JSON = "game.json"
 FULL_VIDEO = "full.mp4"
@@ -104,7 +104,5 @@ def write_game_json(folder: Path, data: dict) -> Path:
     """임시 파일에 쓴 뒤 바꿔치기한다. game.json 이 있어야 게임이 목록에 보이므로 마지막에 쓴다."""
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / GAME_JSON
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    safe_write.write_text(path, json.dumps(data, ensure_ascii=False, indent=2))
     return path

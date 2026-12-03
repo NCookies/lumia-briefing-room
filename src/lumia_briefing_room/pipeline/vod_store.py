@@ -4,11 +4,11 @@ import dataclasses
 import gzip
 import hashlib
 import json
-import os
 import zlib
 from pathlib import Path
 
 from lumia_briefing_room.detect.types import FrameState
+from lumia_briefing_room.pipeline import safe_write
 
 _HASH_CHUNK = 1024 * 1024
 _INDEX_DIR = ".vods"
@@ -91,9 +91,7 @@ def cache_path(clips_dir: Path, vod: str) -> Path:
 def save_index(clips_dir: Path, index: dict) -> None:
     path = index_path(clips_dir, index["id"])
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    safe_write.write_text(path, json.dumps(index, ensure_ascii=False, indent=2))
 
 
 def load_index(clips_dir: Path, vod: str) -> dict | None:

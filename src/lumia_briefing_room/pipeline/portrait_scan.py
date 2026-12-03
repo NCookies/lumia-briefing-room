@@ -27,6 +27,7 @@ from PIL import Image
 
 from lumia_briefing_room.detect.portrait import find_portraits_in_frames
 from lumia_briefing_room.detect.types import PortraitCrops
+from lumia_briefing_room.pipeline import safe_write
 from lumia_briefing_room.pipeline.vod_games import GameSpan
 from lumia_briefing_room.profiles.models import ResolutionProfile
 from lumia_briefing_room.video.frames import extract_keyframe_frames
@@ -46,7 +47,7 @@ def portrait_image_name(match_start: datetime, slot: str) -> str:
 def save_portrait_image(image, path: Path) -> None:
     """초상화 크롭은 이미 작아서(수백 px) 결과표 이미지처럼 리사이즈하지 않고 그대로 저장한다."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(image).save(path, quality=90)
+    safe_write.save_image(Image.fromarray(image), path, quality=90)
 
 
 def find_match_portraits(

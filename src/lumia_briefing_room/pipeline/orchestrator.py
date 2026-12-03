@@ -1,5 +1,4 @@
 import logging
-import shutil
 import threading
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
@@ -19,7 +18,7 @@ from lumia_briefing_room.detect.types import PortraitCrops
 from lumia_briefing_room.pipeline.filters import apply_filter
 from lumia_briefing_room.pipeline.full_video import FullVideoOutcome, cut_full_video
 from lumia_briefing_room.pipeline.recording_stop import STOPPED_DURING_MESSAGE
-from lumia_briefing_room.pipeline import deleted_games
+from lumia_briefing_room.pipeline import deleted_games, safe_write
 from lumia_briefing_room.pipeline.game_store import (
     SCHEMA_VERSION,
     candidate_dict,
@@ -304,11 +303,7 @@ def _name_candidates(plans: list[ClipPlan], match_start: datetime) -> list[Named
 
 
 def _copy_game_asset(src: Path, dest: Path) -> str | None:
-    try:
-        shutil.copy2(src, dest)
-    except OSError:
-        return None
-    return dest.name
+    return dest.name if safe_write.copy_file(src, dest) else None
 
 
 def _iso_z(dt: datetime) -> str:

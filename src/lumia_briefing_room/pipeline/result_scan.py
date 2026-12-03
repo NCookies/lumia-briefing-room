@@ -15,6 +15,7 @@ from lumia_briefing_room.detect.ocr import OcrReader, TextReader
 from lumia_briefing_room.detect.phase import read_cobalt_phase
 from lumia_briefing_room.detect.region import load_region_templates
 from lumia_briefing_room.detect.result import ResultScreen, merge_results, read_result_screen
+from lumia_briefing_room.pipeline import safe_write
 from lumia_briefing_room.profiles.models import ResolutionProfile
 from lumia_briefing_room.video.frames import extract_keyframe_frames
 from lumia_briefing_room.video.segments import SegmentRange, existing_segment_numbers
@@ -40,7 +41,7 @@ def result_image_name(match_start: datetime) -> str:
 def save_result_image(frame: np.ndarray, path: Path, *, width: int = 1280) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     image = Image.fromarray(frame)
-    image.resize((width, round(image.height * width / image.width)), Image.LANCZOS).save(path, quality=85)
+    safe_write.save_image(image.resize((width, round(image.height * width / image.width)), Image.LANCZOS), path, quality=85)
 
 
 def get_reader() -> TextReader:

@@ -11,7 +11,6 @@ from __future__ import annotations
 import dataclasses
 import json
 import logging
-import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -20,6 +19,7 @@ from pathlib import Path
 from lumia_briefing_room.config import RetentionConfig
 from lumia_briefing_room.pipeline.auto_clips import AutoClip
 from lumia_briefing_room.pipeline import game_candidates as gcand
+from lumia_briefing_room.pipeline import safe_write
 from lumia_briefing_room.pipeline.delete_helper import PERMANENT, permanently_delete, send_to_recycle_bin
 from lumia_briefing_room.pipeline.game_store import FULL_VIDEO, GAME_JSON
 from lumia_briefing_room.pipeline.preserve_before_delete import candidates_to_preserve
@@ -261,9 +261,7 @@ def delete_full_video(folder: Path, *, mode: str) -> None:
     data["deletedFullVideo"] = data.get("fullVideo")
     data["fullVideo"] = None
     data["fullVideoDeletedAt"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    safe_write.write_text(path, json.dumps(data, ensure_ascii=False, indent=2))
 
 
 def run_game_cleanup(
