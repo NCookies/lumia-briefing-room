@@ -110,8 +110,26 @@ def check_telemetry() -> list[Check]:
     return checks
 
 
+def check_ui_window() -> list[Check]:
+    """전용 창(pywebview·pythonnet·WebView2 interop DLL)이 묶였는지. 런타임이 없는 PC 는 브라우저로 열리므로 실패가 아니다."""
+    name = "전용 창(pywebview·WebView2)"
+    try:
+        import webview.platforms.edgechromium  # noqa: F401
+    except Exception as exc:
+        return [Check(name, False, f"{type(exc).__name__}: {exc}")]
+    try:
+        from Microsoft.Web.WebView2.Core import CoreWebView2Environment
+
+        detail = f"WebView2 런타임 {CoreWebView2Environment.GetAvailableBrowserVersionString()}"
+    except Exception:
+        detail = "WebView2 런타임이 없다 — 기본 브라우저로 연다"
+    return [Check(name, True, detail)]
+
+
 def run_all() -> tuple[list[Check], bool]:
-    results = [*check_environment(), *check_resources(), *check_tools(), *check_ocr(), *check_telemetry()]
+    results = [
+        *check_environment(), *check_resources(), *check_tools(), *check_ocr(), *check_telemetry(), *check_ui_window(),
+    ]
     return results, all(r.ok for r in results)
 
 

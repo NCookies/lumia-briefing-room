@@ -120,3 +120,24 @@ def test_missing_privacy_document_fails_the_check(tmp_path, monkeypatch):
     monkeypatch.setattr(selftest.paths, "resource_dir", lambda: tmp_path)
     results = {c.name: c for c in selftest.check_telemetry()}
     assert results["개인정보 처리 안내"].ok is False
+
+
+def test_ui_window_check_loads_the_webview2_backend():
+    [check] = selftest.check_ui_window()
+    assert check.ok is True
+    assert "WebView2" in check.detail
+
+
+def test_ui_window_check_fails_when_the_backend_is_missing(monkeypatch):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def fake_import(name, *args, **kwargs):
+        if name.startswith("webview"):
+            raise ImportError("no webview")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    [check] = selftest.check_ui_window()
+    assert check.ok is False and "no webview" in check.detail
