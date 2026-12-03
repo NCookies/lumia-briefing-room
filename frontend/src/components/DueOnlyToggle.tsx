@@ -13,7 +13,7 @@ export function DueOnlyToggle({ checked, count, onChange }: Props) {
         checked ? 'border-rose-500 bg-rose-500/20 text-rose-200' : 'border-zinc-600/70 transition hover:bg-zinc-700'
       }`}
       disabled={!checked && count === 0}
-      title="자동 정리 때 풀영상이 지워질 게임만 봅니다"
+      title="다음 자동 정리 때 풀영상이나 자동 보관 클립이 지워질 게임만 봅니다"
       onClick={() => onChange(!checked)}
     >
       삭제 예정만 보기{count > 0 ? ` (${count})` : ''}

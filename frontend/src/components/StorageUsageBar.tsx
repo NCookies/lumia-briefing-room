@@ -18,15 +18,21 @@ interface Props {
   tabBytes: number
 }
 
-/** "게임 N개" 줄 옆 풀영상 용량 막대. 자동 정리 한도가 없으면 그리지 않는다. */
+/** "게임 N개" 줄 옆 자동 정리 용량 막대(풀영상 + `자동 보관` 클립). 자동 정리 한도가 없으면 그리지 않는다. */
 export function StorageUsageBar({ totals, tabBytes }: Props) {
   if (!totals) return null
-  const usage = storageUsage({ tabBytes, totalBytes: totals.totalBytes, limitGb: totals.limitGb, autoCleanEnabled: totals.autoCleanEnabled })
+  const usage = storageUsage({
+    tabBytes,
+    totalBytes: totals.totalBytes,
+    limitGb: totals.limitGb,
+    autoCleanEnabled: totals.autoCleanEnabled,
+    autoClipBytes: totals.autoClipBytes,
+  })
   if (!usage) return null
   return (
     <span
       className="flex items-center gap-2"
-      title="자동 정리 한도(스팀 녹화·영상 파일 풀영상 합산)에서 지금 쓰는 양입니다"
+      title={usage.detail}
     >
       <span className="h-1.5 w-24 overflow-hidden rounded-md bg-zinc-700">
         <span className={`block h-full ${FILL[usage.level]}`} style={{ width: `${usage.percent}%` }} />

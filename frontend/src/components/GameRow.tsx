@@ -1,4 +1,4 @@
-import { cleanupReasonLabel, cleanupReasonTooltip, preserveLabel, type CleanupPreviewEntry } from '../cleanupPreview'
+import { cleanupReasonTooltip, dueBadge, preserveLabel, type CleanupPreviewEntry } from '../cleanupPreview'
 import { clipCountsLabel, gameHeadline, matchTypeLabel, recordingStopLabel, type GameSummary } from '../games'
 import { gameAssetUrl } from '../gamesApi'
 import { FULL_VIDEO_MISSING_HELP, RECORDING_STOPPED_HELP } from '../helpTexts'
@@ -99,10 +99,10 @@ export function GameRow({ game: g, time, due, onOpen, onPin, rebuild, job, menu,
         {g.pinned && <span className="rounded-md bg-sky-600/30 px-1.5 text-xs text-sky-200" title="자동 정리에서 제외됩니다">
             고정
           </span>}
-        {due && g.hasFullVideo && (
-          <span className="rounded-md bg-rose-600/30 px-1.5 text-xs text-rose-200" title={cleanupReasonTooltip(due)}>
-            {cleanupReasonLabel(due)}
-            {preserveLabel(due) && <span className="ml-1 text-rose-100/80">· {preserveLabel(due)}</span>}
+        {due && dueBadge(due, g.hasFullVideo) && (
+          <span className="rounded-md bg-rose-600/30 px-1.5 text-xs text-rose-200" title={cleanupReasonTooltip(due)} data-testid="due-badge">
+            {dueBadge(due, g.hasFullVideo)}
+            {due.fullVideo !== false && preserveLabel(due) && <span className="ml-1 text-rose-100/80">· {preserveLabel(due)}</span>}
           </span>
         )}
         {recordingStopLabel(g.recordingStopped) ? (

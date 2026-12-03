@@ -56,8 +56,39 @@ export async function setRetention(retention: RetentionSettings): Promise<void> 
   await jsonOrThrow(await postJson(`${BASE}/config`, { retention }, 'PUT'), '설정 저장')
 }
 
-export async function runCleanup(dryRun: boolean): Promise<CleanupResult> {
-  return jsonOrThrow(await postJson(`${BASE}/cleanup`, { dryRun }), '자동 정리')
+export async function runCleanup(dryRun: boolean, retention?: Partial<RetentionSettings>): Promise<CleanupResult> {
+  return jsonOrThrow(await postJson(`${BASE}/cleanup`, retention ? { dryRun, retention } : { dryRun }), '자동 정리')
+}
+
+export interface CleanupUsage {
+  steamBytes: number
+  vodBytes: number
+  fullVideoBytes: number
+  autoClipBytes: number
+  autoClipCount: number
+  totalBytes: number
+  limitGb: number | null
+  autoCleanEnabled: boolean
+  budgetVersion: number
+}
+
+export async function getCleanupUsage(): Promise<CleanupUsage> {
+  return jsonOrThrow(await fetch(`${BASE}/cleanup/usage`), '용량 불러오기')
+}
+
+export interface CleanupRule {
+  pending: boolean
+  budgetVersion: number
+  preview: CleanupResult | null
+  usage: CleanupUsage | null
+}
+
+export async function getCleanupRule(): Promise<CleanupRule> {
+  return jsonOrThrow(await fetch(`${BASE}/cleanup/rule`), '자동 정리 규칙')
+}
+
+export async function acceptCleanupRule(maxTotalGb?: number | null): Promise<CleanupRule> {
+  return jsonOrThrow(await postJson(`${BASE}/cleanup/rule`, maxTotalGb === undefined ? {} : { maxTotalGb }), '자동 정리 규칙')
 }
 
 export type SaveMode = 'auto' | 'manual'

@@ -28,6 +28,13 @@ test('level turns amber near the limit and red very close or over', () => {
   assert.equal(at(45).percent, 100)
 })
 
+test('the tooltip splits full videos and auto-archived clips counted toward the limit', () => {
+  const u = storageUsage({ tabBytes: GB, totalBytes: 3 * GB, limitGb: 50, autoCleanEnabled: true, autoClipBytes: 2 * GB })!
+  assert.equal(u.detail, '자동 정리 한도에 세는 양: 풀영상 1.00 GB + 자동 보관 클립 2.00 GB (보관함·내 카테고리 클립은 세지 않습니다)')
+  const old = storageUsage({ tabBytes: GB, totalBytes: GB, limitGb: 50, autoCleanEnabled: true })!
+  assert.equal(old.detail, '자동 정리 한도(스팀 녹화·영상 파일 풀영상 합산)에서 지금 쓰는 양입니다')
+})
+
 test('the this-tab part is left out when it equals the whole', () => {
   const u = storageUsage({ tabBytes: 5 * GB, totalBytes: 5 * GB, limitGb: 40, autoCleanEnabled: true, showTabShare: false })!
   assert.equal(u.label, '5.00 GB / 40 GB')

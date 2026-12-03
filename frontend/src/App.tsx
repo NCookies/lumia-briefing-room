@@ -13,6 +13,7 @@ import { UpdateBanner } from './components/UpdateBanner'
 import { UpdateBadge } from './components/UpdateBadge'
 import { ActivityBar } from './components/ActivityBar'
 import { NoticeBanner } from './components/NoticeBanner'
+import { CleanupRuleNotice } from './components/CleanupRuleNotice'
 import { WatchFailureBanner } from './components/WatchFailureBanner'
 import { activityLabels } from './activity'
 import { useActivity } from './useActivity'
@@ -55,7 +56,7 @@ export default function App() {
   const navTabs: { id: Tab; label: string }[] = isDev ? [...TABS, ADMIN_TAB] : TABS
   const [showSettings, setShowSettings] = useState(false)
   const [showGuide, setShowGuide] = useState(false)
-  const [settingsTab, setSettingsTab] = useState<'general' | 'vod' | 'about'>('general')
+  const [settingsTab, setSettingsTab] = useState<'general' | 'vod' | 'cleanup' | 'about'>('general')
   const [browserKey, setBrowserKey] = useState(0)
   const [confirmDelete, setConfirmDeleteState] = useState(true)
   const [deleteMode, setDeleteModeState] = useState<DeleteMode>('recycle')
@@ -217,6 +218,14 @@ export default function App() {
       />
       <WatchFailureBanner />
       <NoticeBanner />
+      {!firstRun && !showSettings && (
+        <CleanupRuleNotice
+          onOpenOptions={() => {
+            setSettingsTab('cleanup')
+            setShowSettings(true)
+          }}
+        />
+      )}
 
       <UpdateBanner />
 

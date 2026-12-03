@@ -4,6 +4,10 @@ export interface CleanupPreviewEntry {
   reason: CleanupReason
   dueAt: string | null
   preserveCount?: number
+  /** 풀영상이 지워지는가(옛 서버 응답엔 없다 = 풀영상). */
+  fullVideo?: boolean
+  /** 이 게임에서 지워질 `자동 보관` 클립 수. */
+  autoClips?: number
 }
 
 export type CleanupPreviewMap = Record<string, CleanupPreviewEntry>
@@ -35,13 +39,22 @@ export function gameCleanupEntry(clipIds: string[], preview: CleanupPreviewMap):
   return entries[0]
 }
 
-/** 켜져 있으면 삭제 예정인(풀영상이 있고 미리보기에 오른) 게임만 남긴다. */
+/** 이 게임에서 다음 자동 정리 때 무엇이 지워지는지 배지 글자. 지울 것이 없으면 null. */
+export function dueBadge(entry: CleanupPreviewEntry, hasFullVideo: boolean, now: Date = new Date()): string | null {
+  const clips = entry.autoClips ?? 0
+  if (entry.fullVideo !== false && hasFullVideo) {
+    return clips > 0 ? `${cleanupReasonLabel(entry, now)} · 자동 보관 클립 ${clips}개 포함` : cleanupReasonLabel(entry, now)
+  }
+  return clips > 0 ? `자동 보관 클립 ${clips}개 삭제 예정` : null
+}
+
+/** 켜져 있으면 삭제 예정인(풀영상이 지워지거나 `자동 보관` 클립이 지워질) 게임만 남긴다. */
 export function onlyDueGames<T extends { key: string; hasFullVideo: boolean }>(
   games: T[],
   preview: CleanupPreviewMap,
   dueOnly: boolean,
 ): T[] {
-  return dueOnly ? games.filter((g) => g.hasFullVideo && preview[g.key] !== undefined) : games
+  return dueOnly ? games.filter((g) => preview[g.key] !== undefined && dueBadge(preview[g.key], g.hasFullVideo) !== null) : games
 }
 
 /** 지우기 전 보존이 켜져 있을 때 그 게임에서 남길 클립 수 안내. */

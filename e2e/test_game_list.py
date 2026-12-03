@@ -2,6 +2,7 @@
 
 import json
 import re
+import time
 
 from playwright.sync_api import expect
 
@@ -28,7 +29,7 @@ def test_L01_date_headers_split_the_games_and_the_toolbar_order_is_fixed(go, pag
     order = ["날짜 모두 펼치기", "날짜 모두 접기", "삭제 예정만 보기", "과거 녹화 분석", "게임 4개", "풀영상 1.0 MB"]
     positions = [toolbar.index(t) for t in order]
     assert positions == sorted(positions), f"도구 줄 순서가 다르다: {order}"
-    assert "이 탭" not in toolbar, "자동 정리가 꺼져 있으면(기본) 용량 막대는 숨긴다"
+    assert "이 탭" not in toolbar, "자동 정리가 꺼져 있으면(이전 버전 설정을 그대로 쓰는 경우) 용량 막대는 숨긴다"
     expect(game_search(page)).to_be_visible()
     shot("list")
 
@@ -126,14 +127,14 @@ def test_L09_empty_steam_tab_shows_a_centered_message(world, launch, page, shot)
 
 def test_L10_usage_bar_shows_after_the_toolbar_buttons_when_auto_cleanup_is_on(world, launch, page, shot):
     world.seed_default_games()
-    server = launch(extra_config={"retention": {"autoCleanEnabled": True, "maxTotalGb": 40}})
+    server = launch(extra_config={"retention": {"autoCleanEnabled": True, "maxTotalGb": 50, "budgetVersion": 2}})
     page.goto(server.url)
     expect(page.get_by_text(re.compile("이 탭 .* 전체"))).to_be_visible()
     toolbar = page.locator("body").inner_text()
     order = ["삭제 예정만 보기", "과거 녹화 분석", "게임 4개", "이 탭"]
     positions = [toolbar.index(t) for t in order]
     assert positions == sorted(positions), f"도구 줄 순서가 다르다: {order}"
-    assert "/ 40 GB" in toolbar
+    assert "/ 50 GB" in toolbar
     shot("usage_bar")
 
 
@@ -146,3 +147,41 @@ def test_L11_an_old_rumble_out_game_saved_as_normal_shows_as_rumble_out(world, l
     page.goto(server.url)
     expect(row(page, KEY_BR)).to_contain_text("럼블 아웃")
     expect(row(page, KEY_BR)).not_to_contain_text("일반")
+
+
+def test_L12_due_badge_counts_the_auto_archived_clips_that_go_with_the_game(world, launch, page, shot):
+    world.seed_default_games()
+    server = launch(extra_config={"retention": {"autoCleanEnabled": True, "maxTotalGb": 0.0001, "budgetVersion": 2}})
+    server.api("POST", f"/api/games/{KEY_BR}/candidates/{KEY_BR}_02/save", {"category": "자동 보관"})
+    server.api("POST", f"/api/games/{KEY_BR}/candidates/{KEY_BR}_01/save", {})
+    deadline = time.monotonic() + 10
+    while server.api("GET", "/api/cleanup/preview").get(KEY_BR, {}).get("autoClips") != 1:
+        assert time.monotonic() < deadline, "삭제 예정 미리보기가 클립 보관 뒤 다시 계산되어야 한다"
+        time.sleep(0.3)
+    assert len(list((world.root / "clips" / "보관함").glob("*.mp4"))) == 1
+    assert len(list((world.root / "clips" / "자동 보관").glob("*.mp4"))) == 1
+    page.goto(server.url)
+    badge = row(page, KEY_BR).get_by_test_id("due-badge")
+    expect(badge).to_contain_text("자동 보관 클립 1개 포함")
+    page.get_by_role("button", name=re.compile("삭제 예정만 보기")).click()
+    expect(row(page, KEY_BR)).to_have_count(1)
+    expect(row(page, KEY_OLD)).to_have_count(0)
+    shot("due_badge_auto_clips")
+
+
+def test_L13_an_old_enabled_cleanup_asks_before_counting_auto_clips(world, launch, page, shot):
+    world.seed_default_games()
+    server = launch(extra_config={"retention": {"autoCleanEnabled": True, "maxTotalGb": 40}})
+    page.goto(server.url)
+    notice = page.get_by_test_id("cleanup-rule-notice")
+    expect(notice).to_contain_text("40GB 한도에 자동 보관 클립")
+    expect(notice).to_contain_text("적용하기 전까지는 전처럼 풀영상만 정리합니다")
+    shot("rule_notice")
+    notice.get_by_role("button", name="새 규칙 적용").click()
+    page.get_by_role("dialog").get_by_role("button", name="새 규칙 적용").click()
+    expect(notice).to_have_count(0)
+    saved = json.loads(world.config_path.read_text(encoding="utf-8"))["retention"]
+    assert saved["budgetVersion"] == 2 and saved["autoCleanEnabled"] is True and saved["maxTotalGb"] == 40
+    page.reload()
+    expect(page.get_by_text("게임 4개", exact=True)).to_be_visible()
+    expect(page.get_by_test_id("cleanup-rule-notice")).to_have_count(0)

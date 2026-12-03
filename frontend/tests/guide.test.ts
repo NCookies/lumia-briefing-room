@@ -100,5 +100,10 @@ test('자동 정리 탭은 지우는 순서와 삭제 예정 버튼이 흐린 �
   const tab = GUIDE_TABS.find((x) => x.id === 'cleanup')
   assert.ok(tab)
   const text = tab.blocks.flatMap(textsOf).join(String.fromCharCode(10))
-  for (const word of ['full.mp4', '오래된 순서', '삭제 예정만 보기', '1시간마다', '고정']) assert.match(text, new RegExp(word))
+  for (const word of ['full.mp4', '자동 보관', '보관함', '오래된 순서', '삭제 예정만 보기', '1시간마다', '고정']) assert.match(text, new RegExp(word))
+  assert.doesNotMatch(text, /풀영상\(full\.mp4\)뿐/)
+})
+
+test('어느 안내도 자동 정리가 기본으로 꺼져 있다고 말하지 않는다', () => {
+  for (const s of allTexts) assert.doesNotMatch(s, /자동 정리(는|가)? 기본(적으로|으로)? 꺼/, s)
 })

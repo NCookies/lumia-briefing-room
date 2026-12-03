@@ -37,7 +37,7 @@ test('folderName is the last path component', () => {
 
 test('structureLines describes the folders and marks the full video override', () => {
   const plain = structureLines('H:\\store', null)
-  assert.ok(plain.some((l) => l.path === 'H:\\store\\clips' && l.note.includes('자동으로 지워지지 않')))
+  assert.ok(plain.some((l) => l.path === 'H:\\store\\clips' && l.note.includes('보관함') && l.note.includes('자동 보관')))
   assert.ok(plain.some((l) => l.path === 'H:\\store\\full_video' && l.note.includes('자동으로 지워')))
   const moved = structureLines('H:\\store', 'D:\\big')
   assert.ok(moved.some((l) => l.path === 'D:\\big' && l.note.includes('자동으로 지워')))

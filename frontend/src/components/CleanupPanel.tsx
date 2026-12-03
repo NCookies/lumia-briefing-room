@@ -3,6 +3,7 @@ import { useConfirm } from '../confirmContext'
 import { AUTO_CLEAN_HELP } from '../helpTexts'
 import { HelpTip } from './HelpTip'
 import { getRetention, runCleanup, setRetention } from '../exportApi'
+import { CleanupRuleNotice } from './CleanupRuleNotice'
 import { TAG_LABELS } from '../labels'
 import { describeCleanup, parseLimit, type CleanupResult, type RetentionSettings } from '../retention'
 import type { ClipTag } from '../types'
@@ -76,10 +77,15 @@ export function CleanupPanel() {
 
   const toggleAutoClean = async (checked: boolean) => {
     if (checked && !draft.autoCleanEnabled) {
-      const message =
-        draft.deleteMode === 'recycle'
-          ? '자동 정리를 켜면 기준에 해당하는 게임의 풀영상이 확인 없이 Windows 휴지통으로 보내집니다. 보관한 클립은 지워지지 않습니다.'
-          : '자동 정리를 켜면 기준에 해당하는 게임의 풀영상이 확인 없이 영구 삭제됩니다. 보관한 클립은 지워지지 않습니다.'
+      const how = draft.deleteMode === 'recycle' ? 'Windows 휴지통으로 보내집니다' : '영구 삭제됩니다'
+      let now = ''
+      try {
+        const result = await runCleanup(true, { ...toSettings(draft), autoCleanEnabled: true, budgetVersion: 2 })
+        now = ` 지금 켜면 다음 정리 때: ${describeCleanup(result)}.`
+      } catch {
+        // 미리보기를 못 받아도 켤지는 묻는다
+      }
+      const message = `자동 정리를 켜면 기준에 해당하는 게임의 풀영상과 자동 보관 클립이 확인 없이 ${how}. 보관함·내 카테고리에 보관한 클립은 지워지지 않습니다.${now}`
       const confirmed = await ask({ message, confirmLabel: '켜기', danger: true })
       if (!confirmed.ok) return
     }
@@ -133,8 +139,9 @@ export function CleanupPanel() {
           <HelpTip label="자동 정리 설명" wide text={AUTO_CLEAN_HELP} />
         </label>
         <p className="text-xs text-zinc-500">
-          켜면 1시간마다 아래 기준을 넘은 게임의 풀영상을 자동으로 정리합니다. 보관한 클립은 정리 대상이 아니고, 게임 기록(후보·결과표)도 남습니다. 끄면 풀영상이 계속 쌓입니다.
+          켜면 1시간마다 아래 기준을 넘은 만큼 오래된 게임부터 풀영상과 자동 보관 클립을 정리합니다. 보관함·내 카테고리에 보관한 클립은 정리 대상이 아니고, 게임 기록(후보·결과표)도 남습니다. 끄면 풀영상과 자동 보관 클립이 계속 쌓입니다.
         </p>
+        <CleanupRuleNotice onAccepted={() => getRetention().then((r) => setDraft(toDraft(r)))} />
         {!on && (
           <p className="rounded-md border border-zinc-600/70 bg-zinc-800/60 px-3 py-1.5 text-xs text-zinc-300">
             자동 정리가 꺼져 있어 아래 정리 기준·삭제 방식·보호 설정은 적용되지 않습니다(회색으로 표시됩니다).
@@ -197,7 +204,7 @@ export function CleanupPanel() {
             value={draft.maxTotalGb}
             onChange={(e) => patch({ maxTotalGb: e.target.value })}
           />
-          GB를 넘으면 오래된 풀영상부터 정리 (권장 40GB, 게임 하나 약 2~5GB)
+          GB를 넘으면 오래된 게임부터 정리 (풀영상 + 자동 보관 클립 합계, 권장 50GB, 게임 하나 약 2~5GB)
         </label>
       </section>
 
@@ -242,7 +249,7 @@ export function CleanupPanel() {
             </button>
           ))}
         </div>
-        <p className="text-xs text-zinc-500">선택한 태그가 붙은 후보가 있는 게임의 풀영상은 정리하지 않습니다.</p>
+        <p className="text-xs text-zinc-500">고정한 게임과 선택한 태그가 붙은 후보가 있는 게임은 풀영상도 자동 보관 클립도 정리하지 않습니다(용량 합계에는 셉니다).</p>
       </section>
       <section className="flex flex-col gap-2">
         <h3 className="text-sm font-medium text-zinc-200">지우기 전에</h3>
@@ -255,7 +262,7 @@ export function CleanupPanel() {
           풀영상을 지우기 전에 확실한 교전 후보를 클립으로 남기기
         </label>
         <p className="text-xs text-zinc-500">
-          킬·어시·사망이 있는 후보 중 아직 저장하지 않은 것을 풀영상에서 클립으로 잘라 남긴 뒤 풀영상을 지웁니다. 하나라도 남기지 못하면 그 풀영상은 이번에 지우지 않고 다음 정리 때 다시 시도합니다. 남긴 클립은 자동으로 지워지지 않습니다.
+          킬·어시·사망이 있는 후보 중 아직 저장하지 않은 것을 풀영상에서 클립으로 잘라 남긴 뒤 풀영상을 지웁니다. 하나라도 남기지 못하면 그 풀영상은 이번에 지우지 않고 다음 정리 때 다시 시도합니다. 남긴 클립(과 확실한 후보의 자동 보관 클립)은 이 옵션이 켜져 있는 동안 자동으로 지워지지 않습니다.
         </p>
       </section>
 

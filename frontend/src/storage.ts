@@ -39,11 +39,11 @@ export function structureLines(root: string, fullVideos: string | null): Structu
   return [
     {
       path: joinPath(root, 'clips'),
-      note: '남기기로 한 클립. 자동으로 지워지지 않고, 탐색기에서 폴더를 만들어 마음대로 정리해도 됩니다. (스팀 녹화·영상 파일 구분 없이 자동 보관 폴더에 저장됩니다)',
+      note: '클립. 보관함·내가 만든 카테고리 폴더의 클립은 자동으로 지워지지 않고, 탐색기에서 폴더를 만들어 마음대로 정리해도 됩니다. 앱이 자동으로 만든 클립은 자동 보관 폴더에 쌓이고 자동 정리 용량 한도에 들어갑니다.',
     },
     {
       path: fullVideos || joinPath(root, 'full_video'),
-      note: '게임 전체 영상. 자동 정리(기본 꺼짐)를 켜면 용량 한도(권장 40GB)를 넘을 때 오래된 것부터 자동으로 지워집니다.',
+      note: '게임 전체 영상. 자동 정리(기본 켬)가 용량 한도(풀영상 + 자동 보관 클립, 기본 50GB)를 넘으면 오래된 것부터 자동으로 지워집니다.',
     },
   ]
 }

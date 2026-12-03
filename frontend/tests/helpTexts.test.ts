@@ -14,9 +14,11 @@ test('도움말은 비어 있지 않고 백틱 같은 마크업 글자가 없다
   }
 })
 
-test('자동 정리 도움말은 풀영상만 지우고 클립은 남는다고 말한다', () => {
+test('자동 정리 도움말은 풀영상과 자동 보관 클립을 지우고 보관함·내 카테고리 클립은 남는다고 말한다', () => {
   assert.match(AUTO_CLEAN_HELP, /풀영상/)
-  assert.match(AUTO_CLEAN_HELP, /보관한 클립/)
+  assert.match(AUTO_CLEAN_HELP, /자동 보관/)
+  assert.match(AUTO_CLEAN_HELP, /보관함/)
+  assert.doesNotMatch(AUTO_CLEAN_HELP, /기본은 꺼져/)
 })
 
 test('클립 보관 방식 도움말은 직접·자동 보관을 구분하고 옛 용어를 쓰지 않는다', () => {
