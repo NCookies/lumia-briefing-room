@@ -5,13 +5,14 @@ import { idAfterRemoval } from '../clipViewer'
 import { createCategory, getCategories, moveClipsToCategory, type Category } from '../categoriesApi'
 import type { DeleteMode } from '../deleteConfirm'
 import { getExportDefault, pickFolder } from '../exportApi'
-import { deleteEntries, exportEntries, getLibrary, renameEntry, revealEntry, searchLibrary, type LibraryClip, type SearchedClip } from '../libraryApi'
+import { copyFilesToClipboard, deleteEntries, exportEntries, getLibrary, renameEntry, revealEntry, searchLibrary, type LibraryClip, type SearchedClip } from '../libraryApi'
 import { formatBytes } from '../retention'
 import { isSearching, matchLabel } from '../search'
 import { useSearch } from '../useSearch'
 import { trackStartup } from '../bootStartup'
 import { ArchivePopup } from './ArchivePopup'
 import { DeleteConfirmDialog } from './DeleteConfirmDialog'
+import { copyResultMessage } from '../clipboardCopy'
 import { ExportDialog } from './ExportDialog'
 import { ClipViewer } from './ClipViewer'
 import { PortraitRow } from './PortraitRow'
@@ -177,6 +178,11 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
       setInfo(`${saved.length}개를 내보냈습니다.`)
     })
 
+  const copySelected = () =>
+    run(async () => {
+      setInfo(copyResultMessage(await copyFilesToClipboard(selectedClips.map((c) => c.relPath))))
+    })
+
   const leaveSelectMode = () => {
     setSelectMode(false)
     setSelected(new Set())
@@ -326,6 +332,9 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
             </button>
             <button type="button" className="rounded-md border border-zinc-600/70 px-3 py-1 transition hover:bg-zinc-700 disabled:opacity-40" disabled={selectedClips.length === 0} onClick={() => void exportSelected()}>
               내보내기…
+            </button>
+            <button type="button" className="rounded-md border border-zinc-600/70 px-3 py-1 transition hover:bg-zinc-700 disabled:opacity-40" disabled={selectedClips.length === 0} title="영상 파일을 클립보드에 올립니다. 디스코드·탐색기에서 Ctrl+V 로 붙여넣을 수 있습니다" onClick={() => void copySelected()}>
+              클립보드로 복사
             </button>
             <button
               type="button"

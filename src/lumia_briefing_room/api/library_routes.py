@@ -14,6 +14,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 
+from lumia_briefing_room import clipboard_files
 from lumia_briefing_room.api.clip_index import norm as _norm, summaries_by_video as _summaries_by_video
 from lumia_briefing_room.api.clips import ClipSummary
 from lumia_briefing_room.api.export import export_video
@@ -217,6 +218,30 @@ def register_library_routes(
         args = ["explorer", f"/select,{path}"] if path.is_file() else ["explorer", str(path)]
         subprocess.Popen(args)
         return {"opened": str(path)}
+
+    @app.post("/api/library/copy-file")
+    @guarded
+    def copy_file(body: dict):
+        """클립 영상 파일을 윈도우 클립보드에 파일 목록으로 올린다(디스코드·탐색기에서 Ctrl+V). 경로는 클립 폴더 기준 상대 경로만 받는다."""
+        items = [str(i) for i in body.get("items") or []]
+        if not items:
+            raise HTTPException(400, "복사할 클립을 골라야 합니다")
+        lib = roots()
+        videos: list[Path] = []
+        missing = 0
+        for rel in items:
+            found = lib.collect_videos([rel])
+            if not found:
+                missing += 1
+            videos.extend(found)
+        if not videos:
+            raise HTTPException(404, "영상 파일을 찾을 수 없습니다")
+        videos = list(dict.fromkeys(videos))
+        try:
+            clipboard_files.copy_files(videos)
+        except OSError as exc:
+            raise HTTPException(500, f"클립보드에 복사하지 못했습니다: {exc}")
+        return {"copied": len(videos), "missing": missing, "totalBytes": sum(v.stat().st_size for v in videos)}
 
     @app.post("/api/library/export")
     @guarded

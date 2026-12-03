@@ -229,3 +229,63 @@ def test_empty_query_and_old_layout_return_nothing_to_show(client, tmp_path, mon
     assert search(client, "  ")["categories"] == []
     legacy = make_client(tmp_path / "legacy", monkeypatch, new_layout=False)
     assert search(legacy, "제목") == {"enabled": False, "categories": []}
+
+
+def _fake_clipboard(monkeypatch):
+    from lumia_briefing_room import clipboard_files
+
+    calls = []
+    monkeypatch.setattr(clipboard_files, "copy_files", lambda paths: calls.append([Path(p) for p in paths]))
+    return calls
+
+
+def test_copy_file_puts_the_clip_videos_on_the_clipboard_and_reports_size(client, monkeypatch):
+    calls = _fake_clipboard(monkeypatch)
+    add_clip(client, "a")
+    add_clip(client, "b", folder="캐릭터")
+    sizes = sum((client.resolved.clips_root / rel).stat().st_size for rel in ("스팀 녹화/a.mp4", "캐릭터/b.mp4"))
+
+    resp = client.post("/api/library/copy-file", json={"items": ["스팀 녹화/a.mp4", "캐릭터/b.mp4"]})
+
+    assert resp.status_code == 200
+    assert resp.json() == {"copied": 2, "missing": 0, "totalBytes": sizes}
+    assert [p.name for p in calls[0]] == ["a.mp4", "b.mp4"]
+    assert all(p.is_absolute() and p.exists() for p in calls[0])
+
+
+def test_copy_file_skips_missing_items_and_counts_them(client, monkeypatch):
+    calls = _fake_clipboard(monkeypatch)
+    add_clip(client, "a")
+    resp = client.post("/api/library/copy-file", json={"items": ["스팀 녹화/a.mp4", "스팀 녹화/gone.mp4"]})
+    assert resp.json()["copied"] == 1 and resp.json()["missing"] == 1
+    assert [p.name for p in calls[0]] == ["a.mp4"]
+
+
+def test_copy_file_with_only_missing_files_is_404_and_leaves_the_clipboard_alone(client, monkeypatch):
+    calls = _fake_clipboard(monkeypatch)
+    resp = client.post("/api/library/copy-file", json={"items": ["스팀 녹화/gone.mp4"]})
+    assert resp.status_code == 404 and "찾을 수 없습니다" in resp.json()["detail"]
+    assert calls == []
+
+
+def test_copy_file_refuses_paths_outside_the_clip_folder_and_empty_requests(client, monkeypatch):
+    calls = _fake_clipboard(monkeypatch)
+    client.resolved.clips_root.mkdir(parents=True, exist_ok=True)
+    outside = client.resolved.clips_root.parent / "secret.mp4"
+    outside.write_bytes(b"x")
+    assert client.post("/api/library/copy-file", json={"items": ["../secret.mp4"]}).status_code == 400
+    assert client.post("/api/library/copy-file", json={"items": [str(outside)]}).status_code in (400, 404)
+    assert client.post("/api/library/copy-file", json={"items": []}).status_code == 400
+    assert calls == []
+
+
+def test_copy_file_reports_clipboard_failure_as_500(client, monkeypatch):
+    from lumia_briefing_room import clipboard_files
+
+    def boom(paths):
+        raise OSError("다른 프로그램이 클립보드를 쓰고 있어 열지 못했습니다")
+
+    monkeypatch.setattr(clipboard_files, "copy_files", boom)
+    add_clip(client, "a")
+    resp = client.post("/api/library/copy-file", json={"items": ["스팀 녹화/a.mp4"]})
+    assert resp.status_code == 500 and "클립보드" in resp.json()["detail"]

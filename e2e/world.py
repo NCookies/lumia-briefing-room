@@ -293,13 +293,14 @@ class Server:
         self.port = free_port()
         self.url = f"http://127.0.0.1:{self.port}"
         self.log_path = world.home / "server.log"
+        self.clipboard_path = world.home / "fake_clipboard.json"
         self.proc: subprocess.Popen | None = None
 
     def start(self, timeout: float = 40.0) -> "Server":
         log = open(self.log_path, "wb")
         self.proc = subprocess.Popen(
             [sys.executable, str(ROOT / "e2e" / "run_server.py"), "--config", str(self.world.config_path),
-             "--port", str(self.port)],
+             "--port", str(self.port), "--fake-clipboard", str(self.clipboard_path)],
             cwd=ROOT, env=self.world.env, stdout=log, stderr=subprocess.STDOUT,
         )
         deadline = time.monotonic() + timeout
@@ -320,6 +321,10 @@ class Server:
             return
         subprocess.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], capture_output=True)
         self.proc.wait(timeout=10)
+
+    def copied_files(self) -> list[str]:
+        """가짜 클립보드(`run_server.py --fake-clipboard`)에 올라온 파일 경로. 실제 클립보드는 건드리지 않는다."""
+        return json.loads(self.clipboard_path.read_text(encoding="utf-8")) if self.clipboard_path.exists() else []
 
     def restart(self) -> None:
         self.stop()

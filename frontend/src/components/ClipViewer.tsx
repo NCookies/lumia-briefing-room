@@ -5,7 +5,8 @@ import { CLIP_VIEWER_ACTIONS, clipViewerAction, neighborClipId, rangeFixTarget, 
 import { fillHeight } from '../fillHeight'
 import { formatClock } from '../games'
 import { getClipSource } from '../gamesApi'
-import type { LibraryClip } from '../libraryApi'
+import { copyResultMessage } from '../clipboardCopy'
+import { copyFilesToClipboard, type LibraryClip } from '../libraryApi'
 import { isPlaybackFailure } from '../playback'
 import type { TrimRange } from '../trimming'
 import { SEEK_STEP_SEC, decideKey, isTextEntry, loadHelpSeen, saveHelpSeen, shortcutGroupsFor, type TargetInfo, type ViewerAction } from '../viewerShortcuts'
@@ -71,6 +72,7 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
   const [trimBusy, setTrimBusy] = useState(false)
   const [moveAnchor, setMoveAnchor] = useState<DOMRect | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [source, setSource] = useState<{ clipId: string; value: ClipSource | null } | null>(null)
   const [stageHeight, setStageHeight] = useState<number | null>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -109,6 +111,7 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
     setTrimming(false)
     setEditingTitle(false)
     setError(null)
+    setNotice(null)
   }, [clip.id, clip.durationSec])
 
   useEffect(() => {
@@ -302,6 +305,11 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
           </>
         )}
         {error && <span className="text-sm text-rose-300">{error}</span>}
+        {notice && (
+          <span role="status" className="text-sm text-emerald-300">
+            {notice}
+          </span>
+        )}
         <span className="ml-auto flex items-center gap-2">
           {target.kind === 'game' && (
             <button
@@ -313,6 +321,20 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
               풀영상 보기·범위 고치기
             </button>
           )}
+          <button
+            type="button"
+            className={BTN}
+            title="영상 파일을 클립보드에 올립니다. 디스코드·탐색기에서 Ctrl+V 로 붙여넣을 수 있습니다"
+            onClick={() => {
+              setError(null)
+              setNotice(null)
+              copyFilesToClipboard([clip.relPath])
+                .then((result) => setNotice(copyResultMessage(result)))
+                .catch((e: Error) => setError(e.message))
+            }}
+          >
+            클립보드로 복사
+          </button>
           <button type="button" className={BTN} onClick={() => onExport(clip)}>
             내보내기
           </button>

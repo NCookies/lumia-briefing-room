@@ -1,3 +1,4 @@
+import type { CopyResult } from './clipboardCopy'
 import type { SearchMatch } from './search'
 import type { Clip } from './types'
 
@@ -85,4 +86,8 @@ export async function revealEntry(path: string): Promise<void> {
 
 export async function exportEntries(items: string[], dir: string): Promise<string[]> {
   return (await jsonOrThrow<{ paths: string[] }>(await send(`${BASE}/export`, 'POST', { items, dir }), '내보내기')).paths
+}
+
+export async function copyFilesToClipboard(items: string[]): Promise<CopyResult> {
+  return jsonOrThrow<CopyResult>(await send(`${BASE}/copy-file`, 'POST', { items }), '클립보드로 복사')
 }

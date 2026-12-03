@@ -5,6 +5,7 @@ usage: python e2e/run_server.py --config <config.json> --port <port>
 """
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -20,7 +21,15 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--port", type=int, required=True)
+    parser.add_argument("--fake-clipboard", type=Path, default=None, help="실제 클립보드 대신 이 파일에 복사 요청의 경로를 JSON 으로 남긴다")
     args = parser.parse_args()
+    if args.fake_clipboard is not None:
+        from lumia_briefing_room import clipboard_files
+
+        def record(paths) -> None:
+            args.fake_clipboard.write_text(json.dumps([str(p) for p in paths]), encoding="utf-8")
+
+        clipboard_files.copy_files = record
     app = build_app(load_config(args.config), config_path=args.config)
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning", log_config=None)
 
