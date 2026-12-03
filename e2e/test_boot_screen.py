@@ -25,7 +25,7 @@ def test_B01_boot_plays_once_to_the_end_with_real_values_then_the_app_is_usable(
     expect(boot.get_by_text("이터널 리턴 비공식 팬 제작 도구 · 님블뉴런과 무관합니다")).to_be_visible()
     shot("ready")
     expect(boot).to_have_count(0, timeout=8000)
-    assert time.monotonic() - start > 4.0
+    assert time.monotonic() - start > 3.0
     page.get_by_role("tab", name="영상 파일").click()
     expect(page.get_by_role("tab", name="영상 파일")).to_have_attribute("aria-selected", "true")
 

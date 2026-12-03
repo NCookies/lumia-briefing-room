@@ -26,10 +26,10 @@ const allOk = (at: number): StepOutcomes => ({
   GAME_INDEX: { at, ok: true, note: '128' },
 })
 
-test('the speed is fixed at 1.8 and the timings are the prototype ones scaled by it', () => {
-  assert.equal(SPEED, 1.8)
-  assert.equal(TIMING.msPerChar, 21 * 1.8)
-  assert.equal(TIMING.gap, 190 * 1.8)
+test('the speed is fixed at 1.35 and the timings are the prototype ones scaled by it', () => {
+  assert.equal(SPEED, 1.35)
+  assert.equal(TIMING.msPerChar, 21 * 1.35)
+  assert.equal(TIMING.gap, 190 * 1.35)
   assert.equal(TIMING.exitMs, 280)
   assert.deepEqual(
     BOOT_STEPS.map((s) => s.id),
@@ -37,10 +37,10 @@ test('the speed is fixed at 1.8 and the timings are the prototype ones scaled by
   )
 })
 
-test('a fast app still plays the whole sequence once and finishes about 4.7 s in', () => {
+test('a fast app still plays the whole sequence once and finishes about 3.7 s in', () => {
   const outcomes = allOk(50)
   const total = FIRST_STEP_AT + BOOT_STEPS.reduce((sum, s) => sum + MIN_STEP_MS[s.id], 0) + HOLD_MS
-  assert.ok(Math.abs(total - 4730) < 1, `total ${total}`)
+  assert.ok(Math.abs(total - 3672.5) < 1, `total ${total}`)
   assert.equal(bootFrame(outcomes, 100, true).steps.length, 0)
   assert.deepEqual(
     bootFrame(outcomes, FIRST_STEP_AT, true).steps.map((s) => [s.id, s.state]),
@@ -59,7 +59,7 @@ test('a fast app still plays the whole sequence once and finishes about 4.7 s in
   const end = bootFrame(outcomes, 4000, true)
   assert.equal(end.steps.length, 5)
   assert.ok(end.steps.every((s) => s.state === 'done'))
-  assert.ok(Math.abs((end.finishAt ?? 0) - 4730) < 1)
+  assert.ok(Math.abs((end.finishAt ?? 0) - 3672.5) < 1)
 })
 
 test('a slow step holds the sequence on that step until it is ready, then the rest keeps its pace', () => {

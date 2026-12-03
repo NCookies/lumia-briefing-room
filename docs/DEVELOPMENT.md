@@ -69,7 +69,7 @@ libx264 가 있는 ffmpeg 가 PATH 에 있거나 `LUMIA_FFMPEG` 로 지정돼 �
 
 **fixture**(`e2e/conftest.py`): `world`(시드 추가 - `world.add_game(...)`), `launch(consented=…, extra_config=…)`(서버 띄우기, 시드를 채운 뒤 호출),
 `server`(기본 세계 4게임으로 띄움, `server.api("POST", "/api/...")` 로 앱 API 호출), `go("/#/steam")`(주소 열기), `page`, `shot("이름")`(스크린샷).
-브라우저는 **동작 줄이기(`reduced_motion="reduce"`)** 로 열어 시작 화면이 준비되는 대로 바로 닫힌다(시나리오마다 4.7초씩 기다리지 않게). 시작 화면 자체를 보는 시나리오(`test_boot_screen.py`)만 `page.emulate_media(reduced_motion="no-preference")` 로 켠다.
+브라우저는 **동작 줄이기(`reduced_motion="reduce"`)** 로 열어 시작 화면이 준비되는 대로 바로 닫힌다(시나리오마다 3.7초씩 기다리지 않게). 시작 화면 자체를 보는 시나리오(`test_boot_screen.py`)만 `page.emulate_media(reduced_motion="no-preference")` 로 켠다.
 `page.route` 처리기는 Playwright 호출 중에만 돈다 — 스크립트에서 `time.sleep` 으로 기다리면 가로챈 요청이 그동안 멈춰 있으니 `page.wait_for_timeout` 을 쓴다.
 세 탭이 한꺼번에 마운트돼 있어 같은 문구가 여러 곳에 있을 수 있다 - 선택자는 `:visible`·`data-testid`·`aria-label` 로 좁힌다
 (`data-game="<경기키>"` 게임 행, `viewer-candidates`, `clip-open`). 처리되지 않은 JS 예외가 나면 그 테스트는 실패한다.

@@ -1,6 +1,6 @@
 /** 시작 화면(부팅 시퀀스)의 순서·시간 계산. 화면 그리기는 bootScreen.ts, 실제 요청 연결은 bootStartup.ts. */
 
-export const SPEED = 1.8
+export const SPEED = 1.35
 
 export const TIMING = {
   ghost: 60 * SPEED,
