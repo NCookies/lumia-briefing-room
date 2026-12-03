@@ -276,7 +276,7 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
 
   return (
     <div ref={root} className="flex flex-1 flex-col gap-2 px-6 py-4" data-testid="clip-viewer">
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-700/60 bg-zinc-800/60 px-3 py-2">
+      <div className="lb-ticks flex flex-wrap items-center gap-3 rounded-lg border border-zinc-700/60 bg-zinc-800/60 px-3 py-2">
         <button type="button" className={BTN} onClick={onBack}>
           ← {category}
         </button>

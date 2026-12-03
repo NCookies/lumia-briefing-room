@@ -44,7 +44,7 @@ export function ViewerControlBar({
   nextDisabled,
 }: ControlBarProps) {
   return (
-    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg border border-zinc-700/60 bg-zinc-800/60 px-2 py-1.5 text-white">
+    <div className="lb-ticks grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg border border-zinc-700/60 bg-zinc-800/60 px-2 py-1.5 text-white">
       <span className="inline-flex items-baseline gap-1 justify-self-start rounded-md bg-zinc-900/70 px-2.5 py-1 font-mono text-sm tabular-nums" aria-label="재생 위치">
         <span className="font-semibold text-sky-300">{formatClock(time)}</span>
         <span className="text-zinc-600">/</span>

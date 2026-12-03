@@ -34,7 +34,7 @@ export function StorageUsageBar({ totals, tabBytes }: Props) {
       className="flex items-center gap-2"
       title={usage.detail}
     >
-      <span className="h-1.5 w-24 overflow-hidden rounded-md bg-zinc-700">
+      <span className="lb-meter h-1.5 w-36 overflow-hidden">
         <span className={`block h-full ${FILL[usage.level]}`} style={{ width: `${usage.percent}%` }} />
       </span>
       <span className={`text-xs ${TEXT[usage.level]}`}>{usage.label}</span>

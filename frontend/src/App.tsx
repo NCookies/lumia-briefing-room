@@ -165,24 +165,29 @@ export default function App() {
         />
       )}
       {!firstRun && <LegacyStorageGate key={browserKey} onMoved={() => setBrowserKey((k) => k + 1)} />}
-      <header className="lb-header flex items-center justify-between border-b border-zinc-800 px-6 py-4">
-        <div className="flex items-center gap-6">
-          <h1 className="text-xl font-semibold">
+      <header className="lb-header flex h-[60px] items-center justify-between border-b border-zinc-800 px-6">
+        <div className="flex items-center gap-10 self-stretch">
+          <h1 className="flex items-center gap-3 whitespace-nowrap text-[17px] font-bold">
+            <svg aria-hidden viewBox="0 0 32 32" className="h-[30px] w-[30px] shrink-0">
+              <circle cx="16" cy="16" r="13.5" fill="#12305a" stroke="#4d8df0" strokeWidth="2.5" />
+              <path d="M13 10.5v11l9-5.5z" fill="#e9f3ff" />
+            </svg>
             루미아 브리핑룸
-            {version && <span className="font-hud ml-2 text-xs font-normal text-zinc-500">{version}</span>}
+            <span className="font-hud flex flex-col text-left font-normal leading-tight">
+              {version && <span className="text-[11px] text-zinc-500">{version}</span>}
+              <span className="lb-cap text-[9.5px]">UNOFFICIAL FAN TOOL</span>
+            </span>
             <UpdateBadge />
           </h1>
-          <nav className="flex gap-1 rounded-lg border border-zinc-700/50 bg-zinc-800/60 p-1" role="tablist">
+          <nav className="flex gap-1 self-stretch" role="tablist">
             {navTabs.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 role="tab"
                 aria-selected={tab === t.id}
-                className={`rounded-md px-4 py-1.5 text-sm transition active:scale-95 ${
-                  tab === t.id
-                    ? 'lb-tab-on font-semibold text-white'
-                    : 'text-zinc-400 hover:bg-zinc-700/50 hover:text-zinc-100'
+                className={`lb-tab px-[18px] text-[15px] font-semibold transition-colors ${
+                  tab === t.id ? 'lb-tab-on text-white' : 'text-zinc-400 hover:text-zinc-100'
                 }`}
                 onClick={() => selectTab(t.id)}
               >
@@ -194,7 +199,7 @@ export default function App() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-700/60 bg-zinc-800/60 text-sm leading-none text-zinc-300 transition hover:bg-zinc-700 hover:text-white active:scale-95"
+            className="font-hud inline-flex h-[34px] w-[34px] items-center justify-center rounded-md border border-zinc-600 text-sm font-semibold leading-none text-zinc-300 transition hover:border-sky-500 hover:bg-sky-500/10 hover:text-white"
             aria-label="사용 안내"
             title="풀영상·후보·클립이 무엇인지 안내"
             onClick={() => setShowGuide(true)}
@@ -203,7 +208,7 @@ export default function App() {
           </button>
           <button
             type="button"
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-700/60 bg-zinc-800/60 px-3 text-sm text-zinc-200 transition hover:bg-zinc-700 hover:text-white active:scale-95"
+            className="inline-flex h-[34px] items-center gap-1.5 rounded-md border border-zinc-600 px-3 text-sm text-zinc-200 transition hover:border-sky-500 hover:bg-sky-500/10 hover:text-white"
             onClick={() => {
               setSettingsTab('general')
               setShowSettings(true)

@@ -39,14 +39,14 @@ export function GameRow({ game: g, time, due, onOpen, onPin, rebuild, job, menu,
   return (
     <li
       data-game={g.key}
-      className="flex cursor-pointer items-stretch rounded-lg border border-zinc-700/60 bg-zinc-800/60 transition-colors hover:border-sky-600/70 hover:bg-zinc-800"
+      className="lb-row flex cursor-pointer items-stretch rounded-md border border-zinc-700/70 bg-zinc-800/60 transition-colors hover:border-zinc-600 hover:bg-zinc-800"
       onClick={onOpen}
     >
-      <div className={`w-1.5 shrink-0 rounded-l-lg ${barColor(g)}`} />
+      <div className={`w-1 shrink-0 rounded-l-md ${barColor(g)}`} />
       <div className="flex flex-1 flex-wrap items-center gap-x-8 gap-y-2 px-4 py-3">
         <div className="w-20">
           <div
-            className={`font-hud text-xl font-bold ${g.matchResult?.placement === 1 || g.matchResult?.outcome === '승리' ? 'text-emerald-400' : 'text-zinc-200'}`}
+            className={`font-hud text-2xl font-semibold leading-tight ${g.matchResult?.placement === 1 || g.matchResult?.outcome === '승리' ? 'text-emerald-400' : 'text-zinc-200'}`}
           >
             {gameHeadline(g.matchResult, g.recordingStopped)}
           </div>
@@ -55,23 +55,23 @@ export function GameRow({ game: g, time, due, onOpen, onPin, rebuild, job, menu,
           </div>
         </div>
         <div className="w-32 text-sm">
-          <div className="text-zinc-200">{time.main}</div>
+          <div className="font-hud text-[15px] text-zinc-100">{time.main}</div>
           <div className="text-xs text-zinc-500">{time.sub ?? ''}</div>
         </div>
         <div className="w-28">
           {g.matchResult?.kills != null && (
             <>
-              <div className="font-hud text-base font-bold text-zinc-100">
+              <div className="font-hud text-lg font-semibold leading-tight text-zinc-100">
                 {g.matchResult.tk ?? '-'} / {g.matchResult.kills} / {g.matchResult.assists ?? '-'}
               </div>
-              <div className="text-xs text-zinc-500">TK / K / A</div>
+              <div className="font-hud text-[10px] tracking-[0.3em] text-zinc-500">TK / K / A</div>
             </>
           )}
         </div>
         <div className="flex min-w-[15.5rem] items-center gap-1">
           {(['me', 'teammate1', 'teammate2'] as const).map((slot) =>
             g.portraits[slot] ? (
-              <div key={slot} className="aspect-[157/77] h-10 shrink-0 overflow-hidden rounded-lg border border-zinc-700">
+              <div key={slot} className="aspect-[157/77] h-11 shrink-0 overflow-hidden rounded-md border border-white/10">
                 <img
                   className={`h-full w-full object-cover ${slot === 'me' ? 'origin-right scale-[1.08]' : ''}`}
                   src={gameAssetUrl(g.key, g.portraits[slot]!)}

@@ -25,8 +25,8 @@ export function GameDayHeader({
   const foldable = onToggle !== undefined
   return (
     <div
-      className={`sticky top-0 z-10 -mx-4 flex items-baseline gap-3 border-b border-zinc-700/60 bg-zinc-900/95 px-4 py-2 backdrop-blur ${
-        foldable ? 'cursor-pointer select-none hover:bg-zinc-800/95' : ''
+      className={`lb-dayh sticky top-0 z-10 -mx-6 flex items-center gap-3 px-6 py-2.5 ${
+        foldable ? 'cursor-pointer select-none' : ''
       }`}
       {...(foldable
         ? {
@@ -48,8 +48,10 @@ export function GameDayHeader({
           {collapsed ? '▶' : '▼'}
         </span>
       )}
-      <h2 className="text-base font-semibold text-zinc-100">{formatDayLabel(day)}</h2>
-      <span className="text-xs text-zinc-400">
+      <span aria-hidden className="h-[18px] w-[3px] bg-sky-500" />
+      <h2 className="text-base font-bold text-zinc-100">{formatDayLabel(day)}</h2>
+      <span aria-hidden className="h-px flex-1 bg-zinc-700/70" />
+      <span className="text-[13px] text-zinc-400">
         {videoCount !== undefined && `영상 ${videoCount}개 · `}게임 {gameCount}개 · 클립 {clipCount}개 · {bytesLabel}{formatBytes(clipBytes)}
       </span>
     </div>
