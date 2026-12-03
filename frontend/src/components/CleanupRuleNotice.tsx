@@ -40,7 +40,7 @@ export function CleanupRuleNotice({ onOpenOptions, onAccepted }: Props) {
 
   return (
     <div
-      className="flex flex-wrap items-center gap-3 border-b border-amber-900/60 bg-amber-950/40 px-4 py-2 text-sm text-amber-200"
+      className="flex flex-wrap items-center gap-3 border-b border-amber-900/60 bg-amber-950/40 px-6 py-2 text-sm text-amber-200"
       role="alert"
       data-testid="cleanup-rule-notice"
     >

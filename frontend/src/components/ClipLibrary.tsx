@@ -165,8 +165,8 @@ export function ClipLibrary({ active, refreshTick, confirmDelete, onConfirmDelet
   const summary = selectionSummary(folderKeys, clipKeys, selected)
 
   return (
-    <div className="flex flex-1 flex-col gap-3 p-4" data-testid="clip-library">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-1 flex-col gap-3 px-6 pb-6 pt-5" data-testid="clip-library">
+      <div className="mb-1 flex flex-wrap items-center gap-2">
         <nav className="flex flex-1 flex-wrap items-center gap-1 text-sm" aria-label="경로">
           {listing?.crumbs.map((c, i) => (
             <span key={c.rel} className="flex items-center gap-1">

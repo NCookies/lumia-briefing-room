@@ -172,7 +172,7 @@ export function GamePlayer({ gameKey, onBack, onChanged }: { gameKey: string; on
   const pending = cands.filter((c) => !isDismissed(c) && !isSaved(c))
 
   return (
-    <div className="flex flex-1 flex-col gap-3 p-4">
+    <div className="flex flex-1 flex-col gap-3 px-6 py-4">
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="rounded-md border border-zinc-600/70 px-3 py-1 text-sm transition hover:bg-zinc-700" onClick={onBack}>
           ← 게임 목록

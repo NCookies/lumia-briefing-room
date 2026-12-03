@@ -44,7 +44,7 @@ export function WatchFailureBanner() {
   return (
     <div className="border-b border-rose-900/60 bg-rose-950/40" role="alert">
       {failures.map((f) => (
-        <div key={f.key} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm text-rose-200">
+        <div key={f.key} className="flex flex-wrap items-center gap-3 px-6 py-2 text-sm text-rose-200">
           <span className="font-semibold text-rose-300">실시간 감시 중단됨</span>
           <span>{f.message}</span>
           <span className="text-xs text-rose-400/70">{formatAgo(f.occurredAt)}</span>

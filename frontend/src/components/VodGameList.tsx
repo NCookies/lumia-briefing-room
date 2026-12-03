@@ -356,8 +356,8 @@ export function VodGameList({
   const empty = !loading && games !== null && groups.length === 0 && !dueOnly && !searching
 
   return (
-    <div className="flex flex-1 flex-col gap-2 p-4">
-      <div className="flex flex-wrap items-center gap-3 text-base text-zinc-200">
+    <div className="flex flex-1 flex-col gap-2 px-6 pb-6 pt-5">
+      <div className="mb-2 flex flex-wrap items-center gap-3 text-base text-zinc-200">
         {days.length > 0 && (
           <>
             <button

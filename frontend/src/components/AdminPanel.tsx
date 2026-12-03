@@ -32,7 +32,7 @@ export function AdminPanel({ active }: { active: boolean }) {
   const tick = manualTick + autoTick
 
   return (
-    <div className="flex flex-1 flex-col gap-3 p-4">
+    <div className="flex flex-1 flex-col gap-3 px-6 pb-6 pt-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <nav className="flex gap-1" role="tablist">
           {SECTIONS.map((s) => (

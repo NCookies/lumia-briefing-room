@@ -175,8 +175,8 @@ export function GameList({
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-2 p-4">
-      <div className="flex items-center gap-3 text-base text-zinc-200">
+    <div className="flex flex-1 flex-col gap-2 px-6 pb-6 pt-5">
+      <div className="mb-2 flex items-center gap-3 text-base text-zinc-200">
         {games.length > 0 && (
           <>
             <button

@@ -165,7 +165,7 @@ export default function App() {
         />
       )}
       {!firstRun && <LegacyStorageGate key={browserKey} onMoved={() => setBrowserKey((k) => k + 1)} />}
-      <header className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900/60 px-4 py-2.5">
+      <header className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900/60 px-6 py-4">
         <div className="flex items-center gap-6">
           <h1 className="text-xl font-semibold">
             루미아 브리핑룸

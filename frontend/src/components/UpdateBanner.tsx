@@ -12,7 +12,7 @@ export function UpdateBanner() {
 
   return (
     <div
-      className="flex flex-wrap items-center gap-3 border-b border-sky-800 bg-sky-950 px-4 py-2 text-sm text-sky-100"
+      className="flex flex-wrap items-center gap-3 border-b border-sky-800 bg-sky-950 px-6 py-2 text-sm text-sky-100"
       role="status"
     >
       <span>{releaseSummary(release)}이 나왔습니다.</span>

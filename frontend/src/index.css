@@ -62,7 +62,7 @@ body {
   align-items: center;
   gap: 16px;
   height: 32px;
-  padding: 0 16px 0 20px;
+  padding: 0 24px;
   overflow: hidden;
   white-space: nowrap;
   font-family: 'Saira', system-ui, sans-serif;
