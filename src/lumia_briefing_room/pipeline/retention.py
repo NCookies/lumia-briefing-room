@@ -15,6 +15,8 @@ _default_now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
 
 def is_protected(meta: dict, cfg: RetentionConfig) -> bool:
     """SPEC §7.6: 고정(pin)했거나 보호 태그가 붙은 클립은 자동 정리 대상이 아니다."""
+    if meta.get("_protected"):
+        return True
     if cfg.protect_pinned and meta.get("pinned"):
         return True
     if set(meta.get("tags", [])) & set(cfg.protect_tags):
@@ -54,7 +56,8 @@ def select_for_auto_clean(
         for m in metas
         if not is_protected(m, cfg)
     ]
-    candidates.sort(key=lambda c: (c.age_days, c.meta.get("_tiebreak", ())), reverse=True)  # 오래된 것부터, 같으면 `_tiebreak` 가 큰 것부터
+    # 오래된 것부터, 같으면 `_tiebreak` 가 큰 것부터, 그래도 같으면 `_rank` 가 큰 것부터(한 게임의 풀영상이 그 게임의 클립보다 먼저)
+    candidates.sort(key=lambda c: (c.age_days, c.meta.get("_tiebreak", ()), c.meta.get("_rank", 0)), reverse=True)
 
     selected: list[_Candidate] = []
     remaining = list(candidates)

@@ -192,6 +192,24 @@ def test_steam_row_delete_vanishes_and_never_comes_back(world, full_video):
     assert migrate_legacy_games(world.resolved.clips_steam, world.resolved.games_steam) == []
 
 
+def test_auto_cleanup_removes_only_auto_archived_clips_and_they_never_come_back(world):
+    """자동 정리(용량 한도)가 지운 `자동 보관` 클립은 앱을 다시 켜도(영상 게임 이전 코드 포함) 돌아오지 않고, 보관함 클립·게임 행은 남는다."""
+    world.seed(kept_clip=True, full_video=False)
+    counts = lambda: {c["name"]: c["clipCount"] for c in world.client.get("/api/categories").json()["categories"]}
+    assert counts()["자동 보관"] == 1 and counts()["보관함"] == 1
+    world.client.put("/api/config", json={"retention": {"autoCleanEnabled": True, "maxTotalGb": 1e-9}})
+
+    body = world.client.post("/api/cleanup", json={"dryRun": False}).json()
+
+    assert body["autoClips"] == 1 and body["toDelete"] == 0
+    assert counts()["자동 보관"] == 0 and counts()["보관함"] == 1
+    assert world.listed() == {world.key(1), world.key(2)}
+    world.restart()
+    assert migrate_legacy_vod_games(world.resolved.library_vod, world.resolved.games_vod) == []
+    assert counts()["자동 보관"] == 0 and counts()["보관함"] == 1
+    assert world.listed() == {world.key(1), world.key(2)}
+
+
 def test_a_locked_video_makes_every_vod_delete_answer_409_and_keeps_the_game_listed(world, monkeypatch):
     from lumia_briefing_room.pipeline import delete_helper
 

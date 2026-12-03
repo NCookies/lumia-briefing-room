@@ -1,5 +1,6 @@
 """로컬 전용 FastAPI 앱. (plan-ui.md §2) 127.0.0.1 에만 바인드해서 쓴다(SPEC §3)."""
 
+import dataclasses
 import functools
 import json
 import logging
@@ -43,7 +44,9 @@ from lumia_briefing_room.api.storage_routes import register_storage_routes
 from lumia_briefing_room.api.vods import register_vod_routes
 from lumia_briefing_room.api.filters import ClipQuery, filter_clip_summaries, sort_clip_summaries
 from lumia_briefing_room.config import (
+    BUDGET_VERSION,
     Config,
+    RetentionConfig,
     discover_ffmpeg,
     dataclass_from_camel_dict,
     dataclass_to_camel_dict,
@@ -60,9 +63,7 @@ from lumia_briefing_room.pipeline.game_records import (
 from lumia_briefing_room.pipeline.label_archive import archive_dir_for
 from lumia_briefing_room.pipeline.label_note import normalize_label_note, normalize_memo
 from lumia_briefing_room.pipeline.cleanup import remove_orphan_result_images
-from lumia_briefing_room.pipeline.preserve_before_delete import make_preserver
-from lumia_briefing_room.pipeline.vod_dates import make_vod_day_lookup
-from lumia_briefing_room.pipeline.game_cleanup import game_cleanup_preview, plan_game_cleanup, run_game_cleanup
+from lumia_briefing_room.pipeline import storage_budget
 from lumia_briefing_room.pipeline.cleanup_registry import registry as cleanup_preview_registry
 from lumia_briefing_room.pipeline.clip_assets import (
     resolve_character_portrait,
@@ -684,21 +685,51 @@ def create_app(cfg: Config, *, config_path: Path | None = None) -> FastAPI:
     @app.post("/api/cleanup")
     @locked
     def cleanup(body: dict):
+        """`dryRun` 이면 계획만. `retention`(일부 키)을 주면 저장하지 않고 그 값으로 계획한다(자동 정리를 켜기 전 확인 창)."""
         cfg = current_config()
-        resolved = resolve_paths(cfg.paths)
         dry_run = bool(body.get("dryRun"))
         if dry_run:
-            plan = plan_game_cleanup(resolved.games_dirs, cfg.retention, vod_day=make_vod_day_lookup(cfg))
+            override = body.get("retention")
+            retention = (
+                dataclass_from_camel_dict(RetentionConfig, _deep_merge(dataclass_to_camel_dict(cfg.retention), override))
+                if isinstance(override, dict) else None
+            )
+            plan = storage_budget.plan(cfg, retention)
         else:
-            preserve = make_preserver(cfg, discover_ffmpeg()) if cfg.retention.preserve_before_delete else None
-            plan = run_game_cleanup(resolved.games_dirs, cfg.retention, preserve=preserve, vod_day=make_vod_day_lookup(cfg))
+            plan = storage_budget.run(cfg)
+        return {**storage_budget.describe(plan), "applied": not dry_run and cfg.retention.auto_clean_enabled}
+
+    @app.get("/api/cleanup/usage")
+    def get_cleanup_usage():
+        """용량 막대: 한도에 세는 양(풀영상 + 새 규칙이면 `자동 보관` 클립)과 한도. 정리와 같은 항목에서 센다."""
+        return storage_budget.usage(current_config())
+
+    def rule_state() -> dict:
+        cfg = current_config()
+        new_rule = dataclasses.replace(cfg.retention, budget_version=BUDGET_VERSION)
+        pending = cfg.retention.auto_clean_enabled and cfg.retention.budget_version < BUDGET_VERSION
         return {
-            "toDelete": len(plan.to_delete),
-            "bytesToFree": plan.bytes_to_free,
-            "preserveClips": plan.preserve_clips,
-            "heldBack": len(plan.held_back),
-            "applied": not dry_run and cfg.retention.auto_clean_enabled,
+            "pending": pending,
+            "budgetVersion": cfg.retention.budget_version,
+            "preview": storage_budget.describe(storage_budget.plan(cfg, new_rule)) if pending else None,
+            "usage": storage_budget.usage(cfg, new_rule) if pending else None,
         }
+
+    @app.get("/api/cleanup/rule")
+    @locked
+    def get_cleanup_rule():
+        """이전 버전에서 자동 정리를 켜 두었던 사용자가 아직 새 규칙(`자동 보관` 클립도 한도에 셈)을 확인하지 않았는가와, 새 규칙이면 지워질 것."""
+        return rule_state()
+
+    @app.post("/api/cleanup/rule")
+    @locked
+    def accept_cleanup_rule(body: dict | None = None):
+        """새 규칙을 받아들인다. `maxTotalGb` 를 주면 한도도 같이 바꾼다. 다음 정리부터 새 규칙이다."""
+        change: dict = {"budgetVersion": BUDGET_VERSION}
+        if body and "maxTotalGb" in body:
+            change["maxTotalGb"] = body["maxTotalGb"]
+        put_config({"retention": change})
+        return rule_state()
 
     @app.get("/api/activity")
     def get_activity():
@@ -748,6 +779,9 @@ def create_app(cfg: Config, *, config_path: Path | None = None) -> FastAPI:
 
     @app.put("/api/config")
     def put_config(body: dict):
+        retention = body.get("retention")
+        if isinstance(retention, dict) and retention.get("autoCleanEnabled") is True and not current_config().retention.auto_clean_enabled:
+            body = {**body, "retention": {**retention, "budgetVersion": BUDGET_VERSION}}
         current = dataclass_to_camel_dict(current_config())
         merged = _deep_merge(current, body)
         new_cfg = dataclass_from_camel_dict(Config, merged)
@@ -836,10 +870,7 @@ def create_app(cfg: Config, *, config_path: Path | None = None) -> FastAPI:
     register_update_routes(app)
     register_backfill_routes(app, current_config=current_config)
 
-    cleanup_preview_registry.configure(
-        lambda: (resolve_paths(current_config().paths).games_dirs, current_config().retention),
-        lambda dirs, retention: game_cleanup_preview(dirs, retention, vod_day=make_vod_day_lookup(current_config())),
-    )
+    cleanup_preview_registry.configure(lambda: (None, current_config()), lambda _, cfg: storage_budget.preview(cfg))
     cleanup_preview_registry.recompute_now()
     return app
 

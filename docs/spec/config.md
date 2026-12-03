@@ -78,7 +78,7 @@
 |---|---|---|
 | `retention.autoCleanEnabled` | `true` | 대상은 풀영상(스팀·영상 파일)과 `자동 보관` 카테고리의 클립. `보관함`·사용자 카테고리의 클립은 대상이 아니다. 옵션에서 켤 때 확인 창이 뜬다. 새 설치만 켜져 있다 — 아래 "이전 버전 설정" |
 | `retention.maxAgeDays` / `retention.maxTotalGb` / `retention.maxCount` | `null` / `50` / `null` | 기준별, `null` = 미적용. 나이·개수는 풀영상에만, 총 용량은 풀영상 + `자동 보관` 클립 합계에 적용한다([pipeline.md §9](pipeline.md)) |
-| `retention.budgetVersion` | `2` | 총 용량 한도가 무엇을 세는지. `1` = 풀영상만(이전 버전 규칙), `2` = 풀영상 + `자동 보관` 클립. 옵션 화면에는 없다 |
+| `retention.budgetVersion` | `2` | 총 용량 한도가 무엇을 세는지. `1` = 풀영상만(이전 버전 규칙), `2` = 풀영상 + `자동 보관` 클립. 옵션 화면에는 없고 새 규칙 확인(`POST /api/cleanup/rule`)·자동 정리 켜기가 `2` 로 바꾼다([pipeline.md §9](pipeline.md)) |
 | `retention.deleteMode` | `permanent` | 자동 정리 전용(`recycle`/`permanent`) |
 | `retention.protectPinned` | `true` | `game.json` 의 `pinned` |
 | `retention.protectTags` | `[]` | 후보 태그 중 하나라도 있으면 그 게임의 풀영상을 보호. 기본은 고정만 보호 |
