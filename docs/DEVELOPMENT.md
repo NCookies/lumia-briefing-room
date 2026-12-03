@@ -20,6 +20,8 @@ pip install -e ".[dev]"
 pip install --no-deps rapidocr    # 결과 화면 OCR (아래 참고)
 ```
 
+OpenCV 는 4.x 로 묶여 있다(`opencv-python-headless<5`) — 5.x 에서는 크기를 바꾼 숫자 본보기 판독이 깨진다(`tests/test_match.py` 가 잡는다). 파이썬 3.13 + OpenCV 4.14 에서 전체 테스트 통과를 확인했다.
+
 `rapidocr` 는 `opencv-python` 을 요구해 이미 깔린 `opencv-python-headless` 와 충돌하므로 **`--no-deps` 로 따로 설치**한다(나머지 의존성은 `pyproject.toml` 에 들어 있다). 첫 실행 때 OCR 모델(한국어/중국어, 합쳐 수십 MB)을 내려받는다. rapidocr 가 없거나 OCR 이 실패해도 클립은 그대로 만들어지고 순위 정보만 빈다.
 
 ## 테스트
