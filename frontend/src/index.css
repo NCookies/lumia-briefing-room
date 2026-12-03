@@ -116,7 +116,7 @@ body {
 .lbp .tk { display: flex; justify-content: space-between; margin: 8px 0 0 12px; height: 5px; }
 .lbp .tk i { width: 1px; height: 100%; background: var(--lb-tick); }
 .lbp .tk i.on { background: #1f86b0; }
-.lbp .sub { display: flex; justify-content: space-between; gap: 16px; margin: 9px 0 0 12px; font-size: 11px; letter-spacing: 0.22em; color: #2c5a73; white-space: nowrap; text-transform: uppercase; }
+.lbp .sub { display: flex; justify-content: space-between; gap: 16px; margin: 9px 0 0 12px; font-size: 12px; letter-spacing: 0.08em; color: #6fa3bf; white-space: nowrap; text-transform: uppercase; }
 .lbp .sub .a { white-space: normal; line-height: 1.6; }
 .lbp .sub .b { flex-shrink: 0; }
 .lbp.fail .bx .brk { border-color: var(--lb-red); }
