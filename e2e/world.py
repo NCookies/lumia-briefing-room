@@ -127,6 +127,25 @@ class World:
         self.config_path.parent.mkdir(parents=True, exist_ok=True)
         self.config_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    @property
+    def steam_recording(self) -> Path:
+        return self.home / "steam" / "video"
+
+    def add_recording(self, width: int = 2560, height: int = 1440) -> Path:
+        """스팀 배경 녹화 폴더에 세션 하나(session.mpd 만)를 만든다. 첫 실행 화면이 폴더를 찾은 것으로 본다."""
+        session = self.steam_recording / "bg_1049590_20260923_095917"
+        session.mkdir(parents=True, exist_ok=True)
+        (session / "session.mpd").write_text(
+            '<?xml version="1.0" encoding="utf-8"?>'
+            '<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT10M" maxSegmentDuration="PT3.0S">'
+            f'<Period id="0" start="PT0S"><AdaptationSet id="0" contentType="video" maxWidth="{width}" maxHeight="{height}">'
+            f'<Representation id="0" mimeType="video/mp4" codecs="hev1.2.4.L123.B0" width="{width}" height="{height}">'
+            '<SegmentTemplate timescale="1000000" duration="3000000" initialization="i" media="m" startNumber="1" />'
+            "</Representation></AdaptationSet></Period></MPD>",
+            encoding="utf-8",
+        )
+        return self.steam_recording
+
     def add_game(self, key: str, **kwargs) -> Path:
         folder = self.steam_games / key
         folder.mkdir(parents=True, exist_ok=True)
