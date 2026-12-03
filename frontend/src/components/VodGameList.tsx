@@ -42,6 +42,7 @@ import { GameDayHeader } from './GameDayHeader'
 import { GameRow } from './GameRow'
 import { GameViewer } from './GameViewer'
 import { LoadingBar } from './LoadingBar'
+import { LoadPanel } from './LoadPanel'
 import { SearchBox } from './SearchBox'
 import { StorageUsageBar } from './StorageUsageBar'
 import { VideoFormatHelp } from './VideoFormatHelp'
@@ -395,7 +396,11 @@ export function VodGameList({
         <div className="ml-auto"><SearchBox value={search.query} onChange={search.setQuery} label="게임 검색" placeholder="게임·후보·메모·영상 검색" /></div>
       </div>
 
-      {loading && <LoadingBar label="영상 파일 목록을 불러오는 중입니다…" />}
+      {loading && (
+        <div className="flex min-h-[40vh] items-center justify-center" data-testid="vod-loading">
+          <LoadPanel title="Video Files" label="VOD_INDEX" detail="영상 파일 목록을 불러오는 중입니다" />
+        </div>
+      )}
       {vodsLoaded && probe.active && (
         <div className="rounded-lg border border-zinc-700/60 bg-zinc-800/60 p-3">
           <LoadingBar

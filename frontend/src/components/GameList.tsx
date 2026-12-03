@@ -26,7 +26,7 @@ import { DueOnlyToggle } from './DueOnlyToggle'
 import { GameDayHeader } from './GameDayHeader'
 import { GameRow } from './GameRow'
 import { GameViewer } from './GameViewer'
-import { LoadingBar } from './LoadingBar'
+import { LoadPanel } from './LoadPanel'
 import { SearchBox } from './SearchBox'
 import { StorageUsageBar } from './StorageUsageBar'
 
@@ -166,7 +166,7 @@ export function GameList({
   if (!games) {
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 px-4 text-center" data-testid="steam-loading">
-        {error ? <p className="text-sm text-rose-300">{error}</p> : <LoadingBar label="게임 목록을 불러오는 중입니다…" />}
+        {error ? <p className="text-sm text-rose-300">{error}</p> : <LoadPanel title="Game List" label="GAME_INDEX" detail="게임 목록을 불러오는 중입니다" />}
       </div>
     )
   }

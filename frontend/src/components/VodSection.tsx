@@ -5,6 +5,7 @@ import { queueLabel } from '../reanalyze'
 import { analysisBlockedReason, analysisPercent, formatDuration, vodStatusLabel, type Vod } from '../vodGrouping'
 import { formatDateChip } from '../vodDates'
 import type { AnalysisJob } from '../vodApi'
+import { LoadPanel } from './LoadPanel'
 
 interface Props {
   name: string
@@ -36,6 +37,14 @@ const PHASE_LABELS: Record<string, string> = {
   full: '풀영상 만들기',
   cut: '클립 만들기',
   done: '완료',
+}
+
+const PHASE_IDS: Record<string, string> = {
+  decode: 'DECODE_VIDEO',
+  games: 'SPLIT_GAMES',
+  full: 'FULL_VIDEO',
+  cut: 'CUT_CLIPS',
+  done: 'DONE',
 }
 
 const STATUS_STYLES: Record<string, string> = {
@@ -386,15 +395,15 @@ export function VodSection({
       </div>
 
       {running && (
-        <div className="px-4 pb-3">
-          <div className="h-2 overflow-hidden rounded-md bg-zinc-700">
-            <div className="h-full bg-sky-500 transition-all" style={{ width: `${percent}%` }} />
-          </div>
-          <p className="mt-1 text-xs text-sky-300">
-            {PHASE_LABELS[job?.phase ?? 'decode'] ?? ''} · {job?.message ?? ''}
-            {job && (job.games ?? 0) > 0 ? ` · 게임 ${job.games}` : ''}
-            {job && (job.clips ?? 0) > 0 ? ` · 클립 ${job.clips}` : ''}
-          </p>
+        <div className="px-4 pb-3" data-testid="vod-analysis-progress">
+          <LoadPanel
+            title="Analysis"
+            label={buildingFullVideos ? 'FULL_VIDEO' : (PHASE_IDS[job?.phase ?? 'decode'] ?? 'DECODE_VIDEO')}
+            fraction={job?.fraction ?? 0}
+            detail={`${PHASE_LABELS[job?.phase ?? 'decode'] ?? ''} · ${job?.message ?? ''}`}
+            right={[job && (job.games ?? 0) > 0 ? `게임 ${job.games}` : '', job && (job.clips ?? 0) > 0 ? `클립 ${job.clips}` : ''].filter(Boolean).join(' · ')}
+            width={520}
+          />
         </div>
       )}
       {vod?.status === 'error' && vod.error && <p className="px-4 pb-3 text-xs text-rose-400">{vod.error}</p>}

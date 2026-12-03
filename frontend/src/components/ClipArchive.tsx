@@ -15,6 +15,7 @@ import { DeleteConfirmDialog } from './DeleteConfirmDialog'
 import { ExportDialog } from './ExportDialog'
 import { ClipViewer } from './ClipViewer'
 import { PortraitRow } from './PortraitRow'
+import { LoadPanel } from './LoadPanel'
 import { PromptDialog } from './PromptDialog'
 import { SearchBox } from './SearchBox'
 
@@ -342,6 +343,12 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
 
         {error && <p className="rounded-md border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
         {info && <p className="text-sm text-zinc-400">{info}</p>}
+
+        {!categories && !error && (
+          <div className="flex min-h-[40vh] items-center justify-center" data-testid="clips-loading">
+            <LoadPanel title="Clip Archive" label="CLIP_INDEX" detail="클립 목록을 불러오는 중입니다" />
+          </div>
+        )}
 
         {categories && !enabled && !searching && (
           <div className="mx-auto mt-10 flex max-w-xl flex-col items-center gap-3 rounded-lg border border-amber-500/50 bg-amber-500/10 px-5 py-5 text-center text-sm text-amber-100" data-testid="legacy-layout-notice">

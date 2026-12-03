@@ -5,13 +5,13 @@ import {
   formatDuration,
   formatEstimate,
   isBackfillActive,
-  progressPercent,
   type BackfillPreview,
   type BackfillStatus,
 } from '../backfill'
 import { cancelBackfill, getBackfillPreview, startBackfill } from '../backfillApi'
 import { formatBytes } from '../retention'
 import { LoadingBar } from './LoadingBar'
+import { LoadPanel } from './LoadPanel'
 
 interface Props {
   status: BackfillStatus
@@ -127,13 +127,13 @@ export function BackfillDialog({ status, onStatusChange, onClose }: Props) {
 
         {active && (
           <div className="flex flex-col gap-2">
-            <div className="flex items-baseline justify-between text-sm">
-              <span>{describeProgress(status)}</span>
-              <span className="tabular-nums text-zinc-400">{progressPercent(status)}%</span>
-            </div>
-            <div className="h-2 overflow-hidden rounded-md bg-zinc-700">
-              <div className="h-full bg-sky-500 transition-[width]" style={{ width: `${progressPercent(status)}%` }} />
-            </div>
+            <LoadPanel
+              title="Past Recordings"
+              label={status.phase === 'process' ? 'BUILD_CLIPS' : 'SCAN_RECORDINGS'}
+              fraction={status.fraction ?? 0}
+              detail={describeProgress(status)}
+              width="100%"
+            />
             <p className="text-xs text-zinc-500">
               이 창을 닫아도 분석은 계속됩니다. 헤더의 버튼에서 진행 상황을 볼 수 있습니다.
             </p>
