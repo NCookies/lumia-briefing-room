@@ -60,19 +60,43 @@ export function canOfferFirstBackfill(info: FirstRunInfo): boolean {
   return info.pendingItems.includes('setup') && info.ffmpegFound && recordingState(info.recording) === 'ok'
 }
 
-export type DiskTone = 'ok' | 'warn' | 'unknown'
-
-export function diskTone(disk: DiskReport): DiskTone {
-  if (!disk.available) return 'unknown'
-  return disk.belowRecommended ? 'warn' : 'ok'
+export interface CapSettings {
+  autoCleanEnabled: boolean
+  maxTotalGb: number | null
 }
 
-export function diskFreeText(disk: DiskReport): string {
-  if (!disk.available || disk.freeGb === undefined) return '저장 폴더의 여유 공간을 확인하지 못했습니다.'
-  return `지금 저장 폴더가 있는 드라이브의 여유 공간: ${disk.freeGb}GB`
+export function storageCapText(cap: CapSettings): string {
+  if (!cap.autoCleanEnabled) {
+    return '자동 정리가 꺼져 있어 아무것도 자동으로 지워지지 않습니다. 게임 하나에 2~5GB 가 저장됩니다.'
+  }
+  if (cap.maxTotalGb == null) {
+    return '용량 한도가 없어 아무것도 자동으로 지워지지 않습니다. 게임 하나에 2~5GB 가 저장됩니다.'
+  }
+  return `최대 ${cap.maxTotalGb}GB까지 쓰고, 넘으면 오래된 것부터 자동으로 정리합니다.`
 }
 
-/** 첫 실행에서 저장 공간 안내를 확인해야 시작할 수 있다(설정 단계가 있을 때만). */
-export function canStartFirstRun(pendingItems: string[], diskAcknowledged: boolean): boolean {
-  return !pendingItems.includes('setup') || diskAcknowledged
+export function diskBelowCap(disk: DiskReport, cap: CapSettings): boolean {
+  if (!disk.available || disk.freeGb === undefined || !cap.autoCleanEnabled || cap.maxTotalGb == null) return false
+  return disk.freeGb < cap.maxTotalGb
+}
+
+export function diskBelowCapText(disk: DiskReport, cap: CapSettings): string {
+  return `저장 폴더가 있는 드라이브의 여유 공간이 ${disk.freeGb}GB 라서 한도 ${cap.maxTotalGb}GB 를 다 쓰기 전에 가득 찰 수 있습니다.`
+}
+
+export function parseCapGb(text: string): number | null {
+  const value = Number(text.trim())
+  return text.trim() !== '' && Number.isFinite(value) && value > 0 ? value : null
+}
+
+export function resolutionLine(report: RecordingReport): { tone: 'info' | 'warn'; text: string } | null {
+  const resolution = report.resolution
+  if (!resolution || !report.session) return null
+  const tone = RESOLUTION_TONE[resolution.kind]
+  return tone === 'ok' ? null : { tone, text: resolution.message }
+}
+
+export function consentSummaryText(choices: Record<'update' | 'labels' | 'logs', boolean>, pending: string[]): string {
+  const on = (['update', 'labels', 'logs'] as const).filter((k) => pending.includes(k) && choices[k]).length
+  return on === 0 ? '선택 기능 (모두 꺼짐)' : `선택 기능 (${on}개 켜짐)`
 }

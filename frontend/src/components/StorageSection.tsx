@@ -44,6 +44,7 @@ export function StorageSection({ variant = 'options', onChanged, forced = false 
   const root = info.root ?? ''
   const percent = Math.round(fraction * 100)
   const diskWarning = recordingDiskWarning(info.recordingSameDisk)
+  const compact = variant === 'firstRun' && isNew
 
   const run = async (newRoot: string, fullVideos: string | null, done: string) => {
     setBusy(true)
@@ -99,31 +100,39 @@ export function StorageSection({ variant = 'options', onChanged, forced = false 
 
   return (
     <section className="flex flex-col gap-2" data-testid="storage-section">
-      <h3 className={variant === 'firstRun' ? 'text-base font-medium' : 'text-sm font-medium text-zinc-200'}>저장 폴더</h3>
+      {!compact && (
+        <h3 className={variant === 'firstRun' ? 'text-base font-medium' : 'text-sm font-medium text-zinc-200'}>저장 폴더</h3>
+      )}
 
       {isNew ? (
         <>
-          <p className="text-xs text-zinc-500">
-            폴더 하나만 고르면 그 안에 클립과 풀영상이 나뉘어 저장됩니다. 클립 정보(제목·태그 등)는 앱 데이터 폴더에 따로 있습니다.
-          </p>
+          {!compact && (
+            <p className="text-xs text-zinc-500">
+              폴더 하나만 고르면 그 안에 클립과 풀영상이 나뉘어 저장됩니다. 클립 정보(제목·태그 등)는 앱 데이터 폴더에 따로 있습니다.
+            </p>
+          )}
           <div className="flex items-center gap-2">
-            <div className="flex-1 truncate rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-zinc-200" title={root}>
+            {compact && <span className="shrink-0 text-sm text-zinc-300">저장 위치</span>}
+            <div
+              className={`flex-1 truncate ${compact ? 'font-mono text-xs text-zinc-300' : 'rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-zinc-200'}`}
+              title={root}
+            >
               {root}
             </div>
             {mode === 'view' && (
               <button type="button" className={BTN} onClick={startPickRoot}>
-                바꾸기
+                {compact ? '변경' : '바꾸기'}
               </button>
             )}
           </div>
-          <ul className="flex flex-col gap-1 rounded-lg border border-zinc-700/60 bg-zinc-900/60 p-2 text-xs text-zinc-400">
+          {!compact && <ul className="flex flex-col gap-1 rounded-lg border border-zinc-700/60 bg-zinc-900/60 p-2 text-xs text-zinc-400">
             {structureLines(root, info.fullVideos).map((line) => (
               <li key={line.path}>
                 <span className="font-mono text-zinc-300">{line.path}</span>
                 <span className="block">{line.note}</span>
               </li>
             ))}
-          </ul>
+          </ul>}
         </>
       ) : (
         <>
@@ -200,7 +209,7 @@ export function StorageSection({ variant = 'options', onChanged, forced = false 
         </div>
       )}
 
-      {isNew && mode !== 'pickRoot' && mode !== 'confirmRoot' && (
+      {isNew && !compact && mode !== 'pickRoot' && mode !== 'confirmRoot' && (
         <details className="rounded-md border border-zinc-700 bg-zinc-900/40 px-3 py-2 text-sm" open={info.fullVideos !== null}>
           <summary className="cursor-pointer text-zinc-300">
             고급: 풀영상 위치만 따로 두기{' '}
