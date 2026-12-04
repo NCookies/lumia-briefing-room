@@ -176,7 +176,7 @@ export function GameList({
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-2 px-6 pb-6 pt-5">
+    <div className="mx-auto flex w-full max-w-[1760px] flex-1 flex-col gap-2 px-6 pb-6 pt-5">
       <div className="lb-ticks mb-3 flex items-center gap-3 rounded-md border border-zinc-700/70 bg-zinc-950/60 px-3 py-2.5 text-base text-zinc-200">
         {games.length > 0 && (
           <>

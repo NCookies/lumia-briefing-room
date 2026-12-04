@@ -202,7 +202,7 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
   }
 
   const card = (c: LibraryClip & { match?: SearchedClip['match'] }, inCategory: string | null) => (
-    <div key={c.relPath} className={`flex flex-col overflow-hidden rounded-md border bg-zinc-800/60 ${selected.has(c.relPath) ? 'border-sky-500' : 'border-zinc-700'}`}>
+    <div key={c.relPath} className={`lb-row lb-in flex flex-col overflow-hidden rounded-md border bg-zinc-800/60 ${selected.has(c.relPath) ? 'border-sky-500' : 'border-zinc-700'}`}>
       <div data-testid="clip-open" className="relative aspect-video cursor-pointer bg-zinc-900" onClick={() => (selectMode ? setSelected((s) => { const n = new Set(s); if (n.has(c.relPath)) n.delete(c.relPath); else n.add(c.relPath); return n }) : onClipChange(inCategory, c.id))}>
         <img src={thumbnailUrl(c.id)} alt="" className="h-full w-full object-cover" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
         {selectMode && <input type="checkbox" className="absolute left-2 top-2" aria-label={`${c.title} 선택`} checked={selected.has(c.relPath)} readOnly />}
@@ -215,7 +215,7 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
         ) : (
           <>
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-base font-bold">{cardHeadline(c)}</span>
+              <span className="font-hud text-base font-semibold">{cardHeadline(c)}</span>
               <span className="text-xs text-zinc-500">{formatWhen(c.matchStartUtc)}</span>
             </div>
             <PortraitRow clip={c} />
@@ -262,7 +262,7 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
         }}
       />
     )}
-    <div className={playing ? 'hidden' : 'flex flex-1 gap-4 p-4'} data-testid="clip-archive">
+    <div className={playing ? 'hidden' : 'flex flex-1 gap-5 px-6 pb-6 pt-5'} data-testid="clip-archive">
       <aside className="flex w-56 shrink-0 flex-col gap-1">
         <div className="flex items-center justify-between px-1 pb-1 text-xs text-zinc-400">
           <span>카테고리</span>
@@ -309,8 +309,9 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
       </aside>
 
       <section className="flex min-w-0 flex-1 flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-base font-semibold">{searching ? searchResultLabel(groups) : (current ?? '')}</h2>
+        <div className="lb-ticks flex flex-wrap items-center gap-3 rounded-md border border-zinc-700/70 bg-zinc-950/60 px-3 py-2.5">
+          <span aria-hidden className="h-[18px] w-[3px] bg-sky-500" />
+          <h2 className="text-base font-bold">{searching ? searchResultLabel(groups) : (current ?? '')}</h2>
           <SearchBox value={search.query} onChange={search.setQuery} label="클립 검색" placeholder="모든 카테고리에서 제목·메모·게임 검색" />
           <span className="ml-auto flex items-center gap-2">
             <button type="button" className={`rounded-md border px-3 py-1 text-sm ${selectMode ? 'border-sky-500 bg-sky-500/20' : 'border-zinc-600/70 transition hover:bg-zinc-700'}`} onClick={() => (selectMode ? leaveSelectMode() : setSelectMode(true))}>

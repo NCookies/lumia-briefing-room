@@ -133,8 +133,12 @@ export function FirstRunScreen({ onDone }: { onDone: (backfillStarted: boolean) 
 
   return (
     <div className="fixed inset-0 z-[90] overflow-y-auto bg-zinc-900 p-4 text-zinc-100">
-      <div className="mx-auto flex max-w-2xl flex-col gap-4 py-6">
+      <div className="lb-empty lb-ticks mx-auto my-8 flex max-w-2xl flex-col gap-4 px-8 py-8">
         <header>
+          <div className="hd">
+            <i />
+            <b>FIRST RUN</b>
+          </div>
           <h2 className="text-2xl font-semibold">루미아 브리핑룸에 오신 것을 환영합니다</h2>
           <p className="mt-1 text-sm text-zinc-400">
             스팀 배경 녹화에서 교전 장면을 자동으로 잘라 주며, 스팀이 저장한 파일만 읽습니다.

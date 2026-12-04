@@ -127,6 +127,41 @@ body {
   color: var(--lb-title);
 }
 
+.lb-row.lb-in::before,
+.lb-row.lb-in::after {
+  right: 0;
+}
+
+.lb-row.lb-in::before {
+  top: 0;
+}
+
+.lb-row.lb-in::after {
+  bottom: 0;
+}
+
+.fixed.inset-0.bg-black\/70 > .border {
+  border-radius: 3px;
+  background-image:
+    linear-gradient(var(--lb-bracket), var(--lb-bracket)),
+    linear-gradient(var(--lb-bracket), var(--lb-bracket)),
+    linear-gradient(var(--lb-bracket), var(--lb-bracket)),
+    linear-gradient(var(--lb-bracket), var(--lb-bracket));
+  background-repeat: no-repeat;
+  background-size: 12px 2px, 2px 12px, 12px 2px, 2px 12px;
+  background-position: 0 0, 0 0, 100% 100%, 100% 100%;
+}
+
+.fixed.inset-0.bg-black\/70 > .border h2::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 0.95em;
+  margin-right: 10px;
+  vertical-align: -0.1em;
+  background: var(--lb-cyan);
+}
+
 .lb-dayh {
   background: var(--color-zinc-900);
 }
