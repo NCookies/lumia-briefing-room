@@ -8,6 +8,7 @@ import { useLabelingState } from '../labelingContext'
 import { ConsentChoicesForm } from './ConsentChoicesForm'
 import { DiagnosticsPanel } from './DiagnosticsPanel'
 import { PatchNotesDialog } from './PatchNotesDialog'
+import { ShareLinksPanel } from './ShareLinksPanel'
 import { TelemetryPanel } from './TelemetryPanel'
 import { UpdatePanel } from './UpdatePanel'
 
@@ -91,6 +92,8 @@ export function AboutPanel() {
           !error && <p className="text-xs text-zinc-500">확인할 녹화가 아직 없습니다.</p>
         )}
       </section>
+
+      <ShareLinksPanel />
 
       <DiagnosticsPanel />
     </div>

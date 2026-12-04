@@ -8,6 +8,8 @@ import { getClipSource } from '../gamesApi'
 import { copyResultMessage } from '../clipboardCopy'
 import { copyFilesToClipboard, type LibraryClip } from '../libraryApi'
 import { isPlaybackFailure } from '../playback'
+import { LINK_COPIED_MESSAGE, canShare } from '../share'
+import { getClipShare, getShareStatus, type ClipShareInfo, type ShareLink, type ShareStatus } from '../shareApi'
 import type { TrimRange } from '../trimming'
 import { SEEK_STEP_SEC, decideKey, isTextEntry, loadHelpSeen, saveHelpSeen, shortcutGroupsFor, type TargetInfo, type ViewerAction } from '../viewerShortcuts'
 import { formatSpeed, frameStepTarget, loadSpeed, saveSpeed, stepSpeed } from '../playbackSpeed'
@@ -22,6 +24,7 @@ import { TagBadge } from './TagBadge'
 import { ClipVideo } from './ClipVideo'
 import { GameMenu, type GameMenuItem } from './GameMenu'
 import { PortraitRow } from './PortraitRow'
+import { ShareDialog } from './ShareDialog'
 import { TrimPanel } from './TrimPanel'
 import { BTN, CTRL, ShortcutPanel, ViewerControlBar, ViewerToast } from './ViewerControls'
 import { KeyboardIcon } from './ViewerIcons'
@@ -76,6 +79,9 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [source, setSource] = useState<{ clipId: string; value: ClipSource | null } | null>(null)
+  const [shareStatus, setShareStatus] = useState<ShareStatus | null>(null)
+  const [shareInfo, setShareInfo] = useState<{ clipId: string; value: ClipShareInfo } | null>(null)
+  const [sharingClip, setSharingClip] = useState<string | null>(null)
   const [stageHeight, setStageHeight] = useState<number | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
@@ -105,6 +111,24 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
       cancelled = true
     }
   }, [clip.id, clip.unknownVideo])
+
+  useEffect(() => {
+    getShareStatus()
+      .then(setShareStatus)
+      .catch(() => {})
+  }, [])
+
+  const shareAvailable = shareStatus?.available === true
+  useEffect(() => {
+    if (!shareAvailable || clip.unknownVideo) return
+    let cancelled = false
+    getClipShare(clip.id)
+      .then((value) => !cancelled && setShareInfo({ clipId: clip.id, value }))
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [clip.id, clip.unknownVideo, shareAvailable])
 
   useEffect(() => {
     setTime(0)
@@ -313,6 +337,22 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
   const menu: GameMenuItem[] = [{ label: '탐색기에서 열기', onSelect: () => onReveal(clip) }]
   if (sourceLoaded && target.kind === 'trim') menu.push({ label: '✂ 자르기·나누기', onSelect: () => setTrimming(true) })
 
+  const clipShare = shareInfo?.clipId === clip.id ? shareInfo.value : null
+  const showShare = canShare(shareStatus, clipShare)
+  const shareLink = clipShare?.link ?? null
+
+  const copyShareLink = (link: ShareLink) => {
+    setError(null)
+    setNotice(null)
+    void navigator.clipboard
+      ?.writeText(link.pageUrl)
+      .then(() => setNotice(LINK_COPIED_MESSAGE))
+      .catch(() => setError('링크를 복사하지 못했습니다'))
+  }
+
+  const sharedLink = (link: ShareLink) =>
+    setShareInfo((prev) => (prev && prev.clipId === clip.id ? { clipId: prev.clipId, value: { ...prev.value, link } } : prev))
+
   const headline = clip.unknownVideo ? null : cardHeadline(clip)
 
   return (
@@ -376,6 +416,16 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
           >
             클립보드로 복사
           </button>
+          {showShare && (
+            <button
+              type="button"
+              className={BTN}
+              title={shareLink ? '이미 공유한 클립입니다. 링크를 복사합니다' : '이 클립을 짧은 링크로 공유합니다. 올리기 전에 올라가는 내용을 확인합니다'}
+              onClick={() => (shareLink ? copyShareLink(shareLink) : setSharingClip(clip.id))}
+            >
+              {shareLink ? '링크 복사' : '공유'}
+            </button>
+          )}
           <button type="button" className={BTN} onClick={() => onExport(clip)}>
             내보내기
           </button>
@@ -544,6 +594,18 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
           </ul>
         </aside>
       </div>
+
+      {sharingClip === clip.id && shareStatus?.available && clipShare && (
+        <ShareDialog
+          key={clip.id}
+          clipId={clip.id}
+          durationSec={clipShare.durationSec}
+          lifetimes={shareStatus.lifetimes}
+          maxDurationSec={shareStatus.maxDurationSec}
+          onClose={() => setSharingClip(null)}
+          onShared={sharedLink}
+        />
+      )}
 
       {moveAnchor && (
         <ArchivePopup
