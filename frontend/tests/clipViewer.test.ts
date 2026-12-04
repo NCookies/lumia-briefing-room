@@ -28,6 +28,7 @@ test('only the playback, move, delete, category, memo and help keys reach the cl
   assert.equal(clipViewerAction('deleteClip'), 'deleteClip')
   assert.equal(clipViewerAction('archivePopup'), 'archivePopup')
   assert.equal(clipViewerAction('memo'), 'memo')
+  for (const key of ['speedDown', 'speedUp', 'framePrev', 'frameNext'] as const) assert.equal(clipViewerAction(key), key)
   for (const range of ['markStart', 'markEnd', 'addSection', 'undo', 'redo'] as const) assert.equal(clipViewerAction(range), null)
   assert.equal(clipViewerAction(null), null)
 })

@@ -10,6 +10,7 @@ import { copyFilesToClipboard, type LibraryClip } from '../libraryApi'
 import { isPlaybackFailure } from '../playback'
 import type { TrimRange } from '../trimming'
 import { SEEK_STEP_SEC, decideKey, isTextEntry, loadHelpSeen, saveHelpSeen, shortcutGroupsFor, type TargetInfo, type ViewerAction } from '../viewerShortcuts'
+import { formatSpeed, frameStepTarget, loadSpeed, saveSpeed, stepSpeed } from '../playbackSpeed'
 import { loadVolume, saveVolume, stepVolume, type VolumeState } from '../volume'
 import { ArchivePopup } from './ArchivePopup'
 import { useTuningUi } from '../appInfo'
@@ -22,7 +23,7 @@ import { ClipVideo } from './ClipVideo'
 import { GameMenu, type GameMenuItem } from './GameMenu'
 import { PortraitRow } from './PortraitRow'
 import { TrimPanel } from './TrimPanel'
-import { BTN, CTRL, ShortcutPanel, ViewerControlBar, VolumeToast } from './ViewerControls'
+import { BTN, CTRL, ShortcutPanel, ViewerControlBar, ViewerToast } from './ViewerControls'
 import { KeyboardIcon } from './ViewerIcons'
 
 const SHORTCUT_GROUPS = shortcutGroupsFor(CLIP_VIEWER_ACTIONS)
@@ -63,7 +64,8 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
   const [duration, setDuration] = useState(clip.durationSec)
   const [playing, setPlaying] = useState(false)
   const [vol, setVol] = useState<VolumeState>(loadVolume)
-  const [volumeToast, setVolumeToast] = useState<number | null>(null)
+  const [speed, setSpeed] = useState(loadSpeed)
+  const [toast, setToast] = useState<string | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(() => !loadHelpSeen())
   const [editingTitle, setEditingTitle] = useState(false)
@@ -123,6 +125,14 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
   }, [vol])
 
   useEffect(() => {
+    if (video.current) {
+      video.current.defaultPlaybackRate = speed
+      video.current.playbackRate = speed
+    }
+    saveSpeed(speed)
+  }, [speed])
+
+  useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement === shell.current && shell.current !== null)
     document.addEventListener('fullscreenchange', onChange)
     return () => document.removeEventListener('fullscreenchange', onChange)
@@ -163,12 +173,35 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
     else el.pause()
   }
 
+  const showToast = (text: string) => {
+    setToast(text)
+    window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(null), 1000)
+  }
+
   const changeVolume = (direction: 1 | -1) => {
     const next = stepVolume(vol, direction)
     setVol(next)
-    setVolumeToast(Math.round(next.volume * 100))
-    window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setVolumeToast(null), 1000)
+    showToast(`볼륨 ${Math.round(next.volume * 100)}%`)
+  }
+
+  const changeSpeed = (direction: 1 | -1) => {
+    const next = stepSpeed(speed, direction)
+    setSpeed(next)
+    showToast(`속도 ${formatSpeed(next)}`)
+  }
+
+  const resetSpeed = () => {
+    setSpeed(1)
+    showToast(`속도 ${formatSpeed(1)}`)
+  }
+
+  const stepFrame = (direction: 1 | -1) => {
+    const el = video.current
+    if (!el) return
+    el.pause()
+    const limit = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : duration
+    seek(frameStepTarget(el.currentTime, limit, direction))
   }
 
   const toggleFullscreen = () => {
@@ -197,6 +230,14 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
         return changeVolume(1)
       case 'volumeDown':
         return changeVolume(-1)
+      case 'speedDown':
+        return changeSpeed(-1)
+      case 'speedUp':
+        return changeSpeed(1)
+      case 'framePrev':
+        return stepFrame(-1)
+      case 'frameNext':
+        return stepFrame(1)
       case 'fullscreen':
         return toggleFullscreen()
       case 'prevClip':
@@ -357,6 +398,8 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
               if (!el) return
               el.volume = vol.volume
               el.muted = vol.muted
+              el.defaultPlaybackRate = speed
+              el.playbackRate = speed
             }}
             onVolumeChange={() => {}}
             player={{
@@ -369,7 +412,7 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
               },
             }}
           />
-          {volumeToast !== null && <VolumeToast percent={volumeToast} />}
+          {toast !== null && <ViewerToast text={toast} />}
           {helpOpen && <ShortcutPanel groups={SHORTCUT_GROUPS} onClose={() => setHelpOpen(false)} />}
 
           <input
@@ -389,6 +432,10 @@ export function ClipViewer({ clips, clip, category, active, paused, onBack, onOp
             playing={playing}
             vol={vol}
             fullscreen={fullscreen}
+            speed={speed}
+            onSpeed={changeSpeed}
+            onSpeedReset={resetSpeed}
+            onFrameStep={stepFrame}
             prevDisabled={!prevId}
             nextDisabled={!nextId}
             onPrev={() => go(prevId)}

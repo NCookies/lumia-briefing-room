@@ -16,6 +16,7 @@ import { useConfirm } from '../confirmContext'
 import { moveClipsToCategory } from '../categoriesApi'
 import { EMPTY_HISTORY, pushEdit, redoStep, remapId, undoStep, type Edit } from '../editHistory'
 import { applyMark, candidateAtTime, newRangeAround, rangeModified, zoomBy, zoomView, type View } from '../playerBar'
+import { formatSpeed, frameStepTarget, loadSpeed, saveSpeed, stepSpeed } from '../playbackSpeed'
 import { loadVolume, saveVolume, stepVolume, type VolumeState } from '../volume'
 import { isLegacyWithoutVideo } from '../legacyGame'
 import { currentBrowserName, fullVideoFailureDetail, isPlaybackFailure, needsProxy } from '../playback'
@@ -23,7 +24,7 @@ import { reportFullVideoFailure } from '../telemetryApi'
 import { gameHeading } from '../gameEdit'
 import { LegacyGamePanel } from './LegacyGamePanel'
 import { ViewerBar, ViewerScroll } from './ViewerBar'
-import { BTN, CTRL, CTRL_ICON, ShortcutPanel, ViewerControlBar, VolumeToast } from './ViewerControls'
+import { BTN, CTRL, CTRL_ICON, ShortcutPanel, ViewerControlBar, ViewerToast } from './ViewerControls'
 import { ZoomInIcon, ZoomOutIcon, UndoIcon, RedoIcon, KeyboardIcon, PlusIcon } from './ViewerIcons'
 import { ArchivePopup } from './ArchivePopup'
 import { SavedClipPlayer } from './SavedClipPlayer'
@@ -89,7 +90,8 @@ export function GameViewer({
   const [overrides, setOverrides] = useState<Record<string, [number, number]>>({})
   const [vol, setVol] = useState<VolumeState>(loadVolume)
   const [fullscreen, setFullscreen] = useState(false)
-  const [volumeToast, setVolumeToast] = useState<number | null>(null)
+  const [speed, setSpeed] = useState(loadSpeed)
+  const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef(0)
   const [showDismissed, setShowDismissed] = useState(false)
   const ask = useConfirm()
@@ -172,6 +174,15 @@ export function GameViewer({
   }, [vol, game?.hasFullVideo])
 
   useEffect(() => {
+    const v = video.current
+    if (v) {
+      v.defaultPlaybackRate = speed
+      v.playbackRate = speed
+    }
+    saveSpeed(speed)
+  }, [speed, game?.hasFullVideo])
+
+  useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement === shell.current && shell.current !== null)
     document.addEventListener('fullscreenchange', onChange)
     return () => document.removeEventListener('fullscreenchange', onChange)
@@ -182,12 +193,34 @@ export function GameViewer({
     else void shell.current?.requestFullscreen()
   }
 
+  const showToast = (text: string) => {
+    setToast(text)
+    window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(null), 1000)
+  }
+
   const changeVolume = (direction: 1 | -1) => {
     const next = stepVolume(vol, direction)
     setVol(next)
-    setVolumeToast(Math.round(next.volume * 100))
-    window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setVolumeToast(null), 1000)
+    showToast(`볼륨 ${Math.round(next.volume * 100)}%`)
+  }
+
+  const changeSpeed = (direction: 1 | -1) => {
+    const next = stepSpeed(speed, direction)
+    setSpeed(next)
+    showToast(`속도 ${formatSpeed(next)}`)
+  }
+
+  const resetSpeed = () => {
+    setSpeed(1)
+    showToast(`속도 ${formatSpeed(1)}`)
+  }
+
+  const stepFrame = (direction: 1 | -1) => {
+    const v = video.current
+    if (!v) return
+    v.pause()
+    seek(frameStepTarget(v.currentTime, duration, direction))
   }
 
   const togglePlay = () => {
@@ -419,6 +452,14 @@ export function GameViewer({
         return changeVolume(1)
       case 'volumeDown':
         return changeVolume(-1)
+      case 'speedDown':
+        return changeSpeed(-1)
+      case 'speedUp':
+        return changeSpeed(1)
+      case 'framePrev':
+        return stepFrame(-1)
+      case 'frameNext':
+        return stepFrame(1)
       case 'fullscreen':
         return toggleFullscreen()
       case 'addSection':
@@ -595,6 +636,8 @@ export function GameViewer({
                 }
                 e.currentTarget.volume = vol.volume
                 e.currentTarget.muted = vol.muted
+                e.currentTarget.defaultPlaybackRate = speed
+                e.currentTarget.playbackRate = speed
                 const first = pendingCand.current ? cands.find((c) => c.id === pendingCand.current) : null
                 pendingCand.current = null
                 if (first) {
@@ -614,7 +657,7 @@ export function GameViewer({
                 )
               }}
             />
-            {volumeToast !== null && <VolumeToast percent={volumeToast} />}
+            {toast !== null && <ViewerToast text={toast} />}
             {helpOpen && <ShortcutPanel onClose={() => setHelpOpen(false)} />}
             {videoError && (
               <p className="text-sm text-amber-300">
@@ -629,6 +672,10 @@ export function GameViewer({
               playing={playing}
               vol={vol}
               fullscreen={fullscreen}
+              speed={speed}
+              onSpeed={changeSpeed}
+              onSpeedReset={resetSpeed}
+              onFrameStep={stepFrame}
               onPrev={() => jump('prev')}
               onNext={() => jump('next')}
               onSeekBy={(delta) => seek(time + delta)}

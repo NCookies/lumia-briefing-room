@@ -47,6 +47,27 @@ test('화살표 위·아래는 볼륨이고 꾹 누르면 반복한다', () => {
   assert.equal(action('ArrowUp', { ctrl: true }), null)
 })
 
+test('[ ] 는 재생 속도, , . 는 한 프레임 이동이고 프레임 이동만 꾹 누르면 반복한다', () => {
+  assert.equal(action('['), 'speedDown')
+  assert.equal(action(']'), 'speedUp')
+  assert.equal(action(','), 'framePrev')
+  assert.equal(action('.'), 'frameNext')
+  assert.equal(action('.', { repeat: true }), 'frameNext')
+  assert.deepEqual(decideKey(press(']', { repeat: true })), { action: null, preventDefault: true })
+  assert.equal(action(']', { ctrl: true }), null)
+})
+
+test('같은 키가 두 동작에 걸리지 않는다', () => {
+  const seen = new Set<string>()
+  for (const row of VIEWER_SHORTCUTS) {
+    for (const c of row.combos) {
+      const id = `${c.ctrl ? 'ctrl+' : ''}${c.key}`
+      assert.ok(!seen.has(id), id)
+      seen.add(id)
+    }
+  }
+})
+
 test('Ctrl+Y 는 다시 실행이다(한글 자판 포함)', () => {
   assert.equal(action('y', { ctrl: true }), 'redo')
   assert.equal(action('ㅛ', { code: 'KeyY', ctrl: true }), 'redo')

@@ -151,3 +151,40 @@ def test_V09_a_full_video_the_browser_cannot_draw_shows_a_notice_and_is_reported
         expect(page.get_by_text("이 브라우저에서 풀영상을 재생하지 못했습니다")).to_be_visible(timeout=15000)
     assert '"kind":"fullvideo"' in reported.value.post_data
     assert "videoWidth=0" in reported.value.post_data
+
+
+def playback_rate(page) -> float:
+    return page.evaluate("() => document.querySelector('video').playbackRate")
+
+
+def test_V10_speed_and_frame_step_keys_and_the_speed_is_remembered(go, page, shot):
+    open_game(page, go)
+    page.wait_for_function("() => document.querySelector('video') && document.querySelector('video').currentTime > 0.3", timeout=15000)
+    assert playback_rate(page) == 1
+    page.keyboard.press("]")
+    assert playback_rate(page) == 1.5
+    expect(page.get_by_role("status").filter(has_text="속도 1.5×")).to_be_visible()
+    page.keyboard.press("[")
+    page.keyboard.press("[")
+    assert playback_rate(page) == 0.5
+    page.get_by_role("button", name="재생 속도 높이기").click()
+    page.get_by_role("button", name="재생 속도 높이기").click()
+    assert playback_rate(page) == 1.5
+    shot("speed")
+    page.get_by_role("button", name="재생 속도 1.5×").click()
+    assert playback_rate(page) == 1
+    page.keyboard.press("]")
+    page.keyboard.press("Space")
+    assert video_state(page)["paused"] is True
+    before = video_state(page)["t"]
+    page.keyboard.press(".")
+    after = video_state(page)["t"]
+    assert 0 < after - before < 0.05
+    page.keyboard.press(",")
+    assert abs(video_state(page)["t"] - before) < 0.005
+    page.get_by_role("button", name="한 프레임 앞으로").click()
+    assert video_state(page)["t"] > before
+    go(f"/#/steam/game/{KEY_BR}")
+    page.reload()
+    page.wait_for_function("() => document.querySelector('video') && document.querySelector('video').duration > 0", timeout=15000)
+    assert playback_rate(page) == 1.5

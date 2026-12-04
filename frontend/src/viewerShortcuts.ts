@@ -12,6 +12,10 @@ export type ViewerAction =
   | 'fullscreen'
   | 'volumeUp'
   | 'volumeDown'
+  | 'speedDown'
+  | 'speedUp'
+  | 'framePrev'
+  | 'frameNext'
   | 'prevClip'
   | 'archivePopup'
   | 'deleteClip'
@@ -43,6 +47,10 @@ export const VIEWER_SHORTCUTS: Shortcut[] = [
   { action: 'volumeDown', combos: [{ key: 'ArrowDown' }], desc: `볼륨 ${VOLUME_PERCENT}% 내리기`, group: '재생' },
   { action: 'seekBack', combos: [{ key: 'ArrowLeft' }], desc: `${SEEK_STEP_SEC}초 뒤로`, group: '재생' },
   { action: 'seekForward', combos: [{ key: 'ArrowRight' }], desc: `${SEEK_STEP_SEC}초 앞으로`, group: '재생' },
+  { action: 'speedDown', combos: [{ key: '[' }], desc: '재생 속도 낮추기', group: '재생' },
+  { action: 'speedUp', combos: [{ key: ']' }], desc: '재생 속도 높이기', group: '재생' },
+  { action: 'framePrev', combos: [{ key: ',' }], desc: '한 프레임 뒤로', group: '재생' },
+  { action: 'frameNext', combos: [{ key: '.' }], desc: '한 프레임 앞으로', group: '재생' },
   { action: 'prevClip', combos: [{ key: 'ArrowLeft', ctrl: true }], desc: '이전 클립', group: '이동' },
   { action: 'nextClip', combos: [{ key: 'ArrowRight', ctrl: true }], desc: '다음 클립', group: '이동' },
   { action: 'markStart', combos: [{ key: 'i' }], desc: '선택한 클립의 시작을 지금 위치로', group: '범위 편집' },
@@ -119,7 +127,7 @@ export interface KeyDecision {
 }
 
 const NONE: KeyDecision = { action: null, preventDefault: false }
-const REPEATABLE = new Set<ViewerAction>(['seekBack', 'seekForward', 'volumeUp', 'volumeDown'])
+const REPEATABLE = new Set<ViewerAction>(['seekBack', 'seekForward', 'volumeUp', 'volumeDown', 'framePrev', 'frameNext'])
 
 /** 한글 자판이면 `key` 가 `ㅜ` 라 물리 키(`code`)로 글자를 정한다. */
 function normalizeKey(k: Pick<KeyInput, 'key' | 'code'>): string {

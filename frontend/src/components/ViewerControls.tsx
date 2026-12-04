@@ -1,4 +1,5 @@
 import { formatClock } from '../games'
+import { formatSpeed, SPEEDS } from '../playbackSpeed'
 import { SEEK_STEP_SEC, type ShortcutGroup } from '../viewerShortcuts'
 import type { VolumeState } from '../volume'
 import { ExitFullscreenIcon, FullscreenIcon, MuteIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon, SeekBackIcon, SeekForwardIcon, VolumeIcon } from './ViewerIcons'
@@ -17,6 +18,10 @@ interface ControlBarProps {
   playing: boolean
   vol: VolumeState
   fullscreen: boolean
+  speed: number
+  onSpeed: (direction: 1 | -1) => void
+  onSpeedReset: () => void
+  onFrameStep: (direction: 1 | -1) => void
   onPrev: () => void
   onNext: () => void
   onSeekBy: (deltaSec: number) => void
@@ -34,6 +39,10 @@ export function ViewerControlBar({
   playing,
   vol,
   fullscreen,
+  speed,
+  onSpeed,
+  onSpeedReset,
+  onFrameStep,
   onPrev,
   onNext,
   onSeekBy,
@@ -76,6 +85,23 @@ export function ViewerControlBar({
         </button>
       </span>
       <span className="flex items-center gap-1 justify-self-end">
+        <button type="button" className={CTRL_ICON} title="한 프레임 뒤로 (,)" aria-label="한 프레임 뒤로" onClick={() => onFrameStep(-1)}>
+          ‹|
+        </button>
+        <button type="button" className={CTRL_ICON} title="한 프레임 앞으로 (.)" aria-label="한 프레임 앞으로" onClick={() => onFrameStep(1)}>
+          |›
+        </button>
+        <span className="mx-1 h-5 w-px bg-zinc-700" aria-hidden="true" />
+        <button type="button" className={CTRL_ICON} disabled={speed <= SPEEDS[0]} title="재생 속도 낮추기 ([)" aria-label="재생 속도 낮추기" onClick={() => onSpeed(-1)}>
+          −
+        </button>
+        <button type="button" className={`${CTRL} w-14 font-mono tabular-nums`} title="1배속으로" aria-label={`재생 속도 ${formatSpeed(speed)}`} onClick={onSpeedReset}>
+          {formatSpeed(speed)}
+        </button>
+        <button type="button" className={CTRL_ICON} disabled={speed >= SPEEDS[SPEEDS.length - 1]} title="재생 속도 높이기 (])" aria-label="재생 속도 높이기" onClick={() => onSpeed(1)}>
+          +
+        </button>
+        <span className="mx-1 h-5 w-px bg-zinc-700" aria-hidden="true" />
         <button type="button" className={CTRL_ICON} title="음소거" aria-label="음소거" onClick={() => onVolume({ ...vol, muted: !vol.muted })}>
           {vol.muted || vol.volume === 0 ? <MuteIcon /> : <VolumeIcon />}
         </button>
@@ -97,10 +123,10 @@ export function ViewerControlBar({
   )
 }
 
-export function VolumeToast({ percent }: { percent: number }) {
+export function ViewerToast({ text }: { text: string }) {
   return (
     <div role="status" className="pointer-events-none absolute left-3 top-3 z-10 rounded-md bg-black/70 px-3 py-1.5 text-sm font-medium tabular-nums text-white">
-      볼륨 {percent}%
+      {text}
     </div>
   )
 }
