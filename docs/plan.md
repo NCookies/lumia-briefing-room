@@ -16,6 +16,7 @@
 | P2 | 저장 폴더 디스크가 꽉 찼을 때 — 앱 멈춤·찌꺼기 게임 폴더 | §2-10 |
 | P2 | `clipUid` 서버 전송 | §2-5 |
 | P2 | 서버 운영 보강(예약 IP·상태 백업·과금 알림) | §7 |
+| P2 | 클립 공유 — 인프라 적용·디스코드 실측(사람) | §2-11 |
 | P3 | 결과 화면 판독 남은 것(숫자 본보기·순위표·시간) | §2-4 |
 | P3 | 검출 품질(라벨이 쌓이면) | §4 |
 | P3 | 나머지 작은 기능·정리 | §2-6, §2-7 |
@@ -88,6 +89,66 @@
 - 그 상태에서 11/17 럼블 아웃 4판은 풀영상 없이 기록됐고 `result.jpg` 가 0바이트였다. 다음 판은 `game.json` 은 없이 `game.json.tmp`·이미지가 전부 0바이트라 목록에서 사라졌다. 앱은 `cut_clip` 의 ffmpeg 실패(로그 `CalledProcessError`) 뒤 서버 포트가 닫힌 채 떠 있었다.
 - ① 조사(2026-12-04, 코드·주입 테스트로만 — 실제 로그는 보지 않았다): "프로세스는 살아 있고 포트만 닫힌" 모양을 그대로 만드는 경로를 하나 찾아 막았다 — 윈도우 asyncio 가 accept 의 `OSError` 한 번에 듣던 소켓을 닫는다([spec/pipeline.md §10](spec/pipeline.md) "열람 서버 되살리기", 이제 15초 안에 같은 포트로 다시 뜬다). 그 오류는 `asyncio` 로거로만 나가 당시 `app.log` 에 남을 수 없었으므로 **그날의 방아쇠였는지는 미확정**이다(디스크가 꽉 찬 것과 accept 실패가 어떻게 이어지는지도 모른다). 아닌 것으로 본 것: 감시 스레드 예외(처리 예외는 잡고, 기록 쓰기 실패도 이제 잡음 — 둘 다 서버와 무관), 서버 시작 실패(포트 결정·`build_app` 은 꽉 찬 H: 에 쓰지 않음), 로그·outbox 쓰기(앱 데이터 C: 이고 핸들러가 예외를 삼킴), uvicorn 스레드 종료(그러면 `threading.excepthook` 이 CRITICAL 을 남긴다 — 단 `SystemExit` 는 조용하다). **다시 일어나면** `app.log` 에서 `Accept failed on a socket`·`열람 서버가 연결을 받지 않는다 - 같은 포트로 다시 띄운다` 를 찾고, 없으면 다른 원인이다.
 - 복구: 공간을 비운 뒤 원본이 남은 12판은 `다시 분석` 과 같은 함수로, 기록이 없는 판은 `Player.log` 경계로 `process_match` 를 돌려 되살렸다.
+
+### 2-11. 클립 공유 — 짧은 링크로 디스코드에서 바로 재생 (설계 2026-12-04)
+
+**남은 것**: ① 코드(서버 → 앱 순서, 이 절의 계약) ② infra 저장소 `work/clip-share` 브랜치의 Terraform·compose·Caddy 를 사람이 적용 ③ 디스코드 실측(아래 "사람이 할 일") ④ 실측 결과로 `SHARE_VIDEO_KBPS`·`SHARE_MAX_BYTES` 조정 ⑤ 배포본 빌드에 `LUMIA_SHARE_ENABLED=1` 을 넣어 켜기.
+
+**원칙 변경(소유자 결정)**: "영상은 밖으로 보내지 않는다" → "**사용자가 공유를 누르고 확인한 그 클립 하나만** 올린다. 그 밖의 영상·이미지는 어떤 경우에도 보내지 않는다". SPEC §2("사용자가 누른 동작에만")와 맞고, 진단 정보 보내기처럼 **누를 때마다 확인 창**이 동의다 → 동의 버전(`consent.version`)은 올리지 않는다(백그라운드로 보내는 항목이 늘지 않음). SPEC §3·README·privacy.md·spec/deploy.md 는 업로드를 처음 가능하게 하는 앱 커밋에서 같이 고친다.
+
+**범위(1판)**: 클립 탭 재생 화면(`ClipViewer`)의 **스팀 녹화 클립**만(영상 파일 탭 클립 = 남의 방송, 앱 밖 영상 제외). 풀영상 화면 후보 패널은 다음에. 제목·메모·게임 정보·닉네임은 올리지 않는다(페이지 제목은 고정 문구).
+
+**구조** — VM(1GB)은 영상 바이트를 만지지 않는다.
+
+1. 앱이 원본(HEVC 1440p)을 **H.264 1080p·AAC·`faststart` MP4** 로 다시 인코딩(`pipeline/proxy.py` 의 인코더 선택을 비트레이트 지정으로 재사용, 기본 6Mbps — 90초 ≈ 70MB). 디스코드는 HEVC 를 못 튼다. 길이·크기 상한을 넘으면 확인 창에서 막는다.
+2. `POST /v1/shares` → 서버가 할당·쿼터 확인 뒤 **쓰기 전용 PAR**(객체 하나, 30분 만료)를 영상·썸네일용으로 만들어 준다.
+3. 앱이 PAR 주소로 **오브젝트 스토리지에 직접 PUT**(`Content-Type: video/mp4`, 단일 PUT — 50GiB 까지).
+4. `POST /v1/shares/{id}/complete` → 서버가 객체 크기를 확인(넘으면 지우고 거부), 쓰기 PAR 삭제, **읽기 PAR**(그 객체 하나, 만료 = 공유 만료)을 만들어 공유를 활성화.
+5. 보는 사람: `https://<도메인>/c/<id>` = receiver 가 그리는 작은 HTML(Open Graph `og:video`·`og:video:secure_url`·`og:video:type=video/mp4`·`og:video:width/height`·`og:image`, `twitter:card=player`, 본문 `<video>`). 영상·썸네일은 **읽기 PAR 로 오브젝트 스토리지에서 바로** 받는다.
+
+**계약**(`contract/receiver.schema.json` 에 추가, 서버 먼저 배포 — §2-5 와 같은 순서·`additionalProperties: false`). 모두 `X-Api-Token`, 기존 IP 요청 제한 그대로.
+
+| 요청 | 본문 → 응답 |
+|---|---|
+| `GET /v1/share/config` | → `ShareConfig {enabled, lifetimes:[30,90], maxBytes, maxDurationSec, videoKbps, maxHeight}`. 꺼져 있으면 `{enabled:false}` 만 |
+| `POST /v1/shares` | `ShareCreate {installId, schemaVersion, mode, lifetimeDays, sizeBytes, durationSec, width, height, thumbnailBytes}` → `ShareTicket {shareId, uploadUrl, thumbnailUploadUrl, uploadExpiresAt}` |
+| `POST /v1/shares/{shareId}/complete` | `{installId}` → `ShareInfo {shareId, pageUrl, lifetimeDays, sizeBytes, durationSec, createdAt, expiresAt}` |
+| `GET /v1/installs/{installId}/shares` | → `{shares:[ShareInfo]}`(살아 있는 것만) |
+| `DELETE /v1/installs/{installId}/shares/{shareId}` | → `{deleted}` — 객체·PAR 즉시 삭제, 페이지 410 |
+| `DELETE /v1/installs/{installId}` | 기존 "보낸 데이터 삭제"가 공유도 모두 지운다 |
+| `GET /v1/admin/shares`, `DELETE /v1/admin/shares/{shareId}` | 관리자 목록·**신고 대응 내리기**(페이지 410 "운영자가 내렸습니다") |
+| `GET·HEAD /c/{shareId}` | 토큰 없음. 모르는 ID 404, 만료·삭제·내림 410 |
+
+거절 코드: 공유 꺼짐 404, 상한 초과 413, 쿼터 409(`detail.code` = `active-count`·`active-bytes`·`daily`·`server-full`), 업로드 안 됨 409 `not-uploaded`. 공유 ID 는 10자 무작위(혼동 글자 뺀 영숫자). 서버 기록은 파일(`data/shares/<shareId>.json`) — 설치 ID·크기·길이·시각·객체 이름·PAR ID 만, **IP·제목·닉네임 없음**.
+
+**객체 배치·수명**: 전용 버킷 `lumia-clips`(비공개, 별볼일과 같은 테넌시지만 버킷은 따로 — 수명 규칙·공개 설정이 버킷 단위). 이름 `d30/<shareId>.mp4`·`d30/<shareId>.jpg`, `d90/…`. 수명 규칙을 접두어별로(`d30/` 31일, `d90/` 91일 뒤 DELETE — 규칙은 일 단위·하루 한 번 최선 노력이라 하루 여유), 실패한 멀티파트도 정리. 정확한 만료는 서버가 지킨다: 페이지는 `expiresAt` 이 지나면 410, 읽기 PAR 도 같은 시각에 만료, 서버가 하루 한 번 만료 공유의 객체를 지우고 기록은 30일 뒤 지운다. 30분 안에 `complete` 가 안 온 공유는 객체·PAR 을 지운다.
+
+**쿼터·남용**(서버 환경변수, 기본값): 클립 하나 `SHARE_MAX_BYTES` 200MB·`SHARE_MAX_DURATION_SEC` 180초, 설치당 활성 `SHARE_INSTALL_MAX_ACTIVE` 20개·`SHARE_INSTALL_MAX_BYTES` 1.5GB, 설치당 하루 생성 `SHARE_INSTALL_DAILY` 10회, 버킷 전체 `SHARE_TOTAL_MAX_BYTES` 15GB(무료 20GB 아래). 설치 ID 는 토큰처럼 추측하기 어려운 UUID 라 "내 공유 목록·삭제" 권한으로 쓴다(삭제 요청과 같은 규칙). 신고는 README 연락처 → 관리자 내리기. VPN 우회는 기존 한계와 같다.
+
+**인증(서버 → OCI)**: **인스턴스 주체** — 디스크에 API 키를 두지 않는다. 동적 그룹(`ALL {instance.id = '<VM OCID>'}`) + 정책 `manage objects … where target.bucket.name='lumia-clips'` 와 PAR 생성용 `PAR_MANAGE`(버킷 권한, `manage buckets` 에만 있다) — 버킷 이름과 권한으로 좁힌다. 수명 규칙에는 `Allow service objectstorage-ap-chuncheon-1 to manage object-family …` 가 필요하다. 쓰기 PAR 을 만드는 주체는 PAR 이 주는 권한(`OBJECT_CREATE`·`OBJECT_OVERWRITE`)도 가져야 하고, 사용할 때마다 다시 검사된다. 서버는 `oci` 파이썬 SDK(`InstancePrincipalsSecurityTokenSigner`)를 쓴다 — 테스트는 저장소 인터페이스의 가짜로, 실제 OCI 호출 없음.
+
+**앱 쪽 게이트**: 번들 `telemetry_endpoint.json` 의 `"share": true`(빌드 환경변수 `LUMIA_SHARE_ENABLED=1`) 또는 개발용 환경변수가 있을 때만 앱이 `GET /v1/share/config` 를 묻는다 — 그것도 **사용자가 스팀 클립 재생 화면을 열 때 한 번**(앱 실행당, 식별자 없이 토큰만). 서버가 `enabled:true` 를 줄 때만 `공유` 버튼이 보인다. 둘 중 하나라도 꺼져 있으면 지금과 네트워크 사용이 같다.
+
+**비용 메모**: Always Free = 오브젝트 스토리지 20GB·API 요청 월 5만·아웃바운드 월 10TB. 15GB 상한이면 저장은 무료 안, 90초 클립(≈70MB)을 월 14만 번 봐야 10TB. **요청 수**(PAR 생성·HEAD·보는 사람의 GET)가 먼저 찰 수 있다 — 테넌시가 유료 전환돼 있으면 과금, 아니면 제한. 과금 알림은 §7.
+
+**확인하지 못한 것(실측·문서 미확인)**: ① 디스코드가 임베드하는 최대 크기(문서 없음, 커뮤니티 글 50~100MB 설) ② PUT 때 준 `Content-Type` 이 PAR GET 에 그대로 돌아오는지(안 되면 PAR GET 의 `httpResponseContentType` 쿼리 덮어쓰기를 시험) ③ 아직 없는 이름에 대한 객체 PAR 로 새 객체를 PUT 할 수 있는지(문서 예시는 그렇게 읽힘) ④ PAR GET 의 Range 응답·CORS 머리 ⑤ 새 테넌시(아이덴티티 도메인)에서 `oci_identity_dynamic_group` 이 그대로 되는지, 아니면 `oci_identity_domains_dynamic_resource_group` 이 필요한지 ⑥ 1GB VM 에서 `oci` SDK 를 불러온 receiver 의 메모리 ⑦ PAR 로 받는 GET 이 무료 요청 5만 건에 세어지는지.
+
+**근거 문서**(2026-12-04 확인):
+- 수명 규칙(접두어·패턴 필터, 일 단위, 하루 한 번 최선 노력, 서비스 정책 필요): https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usinglifecyclepolicies.htm , Terraform https://registry.terraform.io/providers/oracle/oci/latest/docs/resources/objectstorage_object_lifecycle_policy
+- PAR(접근 종류, 만료 필수·상한 없음, 삭제 = 즉시 취소, 단일 PUT 50GiB·멀티파트, URL 은 만들 때만 보임, 크기 제한 필드 없음): https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests.htm , https://docs.oracle.com/en-us/iaas/Content/Object/Concepts/objectstorageoverview.htm
+- 권한(`PAR_MANAGE` 는 `manage buckets`, PAR 생성자는 PAR 권한도 필요, `target.bucket.name`): https://docs.oracle.com/en-us/iaas/Content/Identity/Reference/objectstoragepolicyreference.htm
+- 인스턴스 주체·동적 그룹: https://docs.oracle.com/en-us/iaas/Content/Identity/Tasks/callingservicesfrominstances.htm
+- Always Free 한도: https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm
+- 파이썬 SDK(`create_preauthenticated_request`·`delete_preauthenticated_request`·`delete_object`·`head_object`): https://docs.oracle.com/en-us/iaas/tools/python/latest/api/object_storage/client/oci.object_storage.ObjectStorageClient.html
+- 디스코드 링크 미리보기(`og:video` 는 영상 파일 직접 주소, mp4/webm/mov): https://docs.discord.com/developers/link-previews/overview
+
+**사람이 할 일(순서대로)**
+
+1. infra 저장소 `work/clip-share` 를 검토하고 `terraform.tfvars` 에 `tenancy_ocid` 를 넣는다(동적 그룹·서비스 정책은 루트 구획에 만든다, 버킷 이름은 기본 `lumia-clips`) → `terraform plan` 에서 **VM 이 바뀌지 않는지**(버킷·수명 규칙·동적 그룹·정책 4종만 추가) 확인 → `terraform apply`. 출력의 `share_namespace` 를 적어 둔다.
+2. 서버 `/opt/infra/.env` 에 `SHARE_BUCKET=lumia-clips`, `SHARE_NAMESPACE=<출력값>`, `SHARE_REGION=ap-chuncheon-1`, `SHARE_PUBLIC_URL=https://lumia.ncookie.site` 를 넣고, 바뀐 `docker-compose.yml`·`Caddyfile`(`/c/*` 를 receiver 로)을 올린다 → `caddy validate` → `docker compose pull receiver && docker compose up -d`. `curl -H "X-Api-Token: …" https://lumia.ncookie.site/v1/share/config` 가 `enabled:true` 인지, `docker stats` 로 receiver 메모리를 적는다.
+3. **디스코드 실측**: 개발 모드 앱을 `LUMIA_SHARE_ENABLED=1` 로 띄워 스팀 클립 하나를 공유한다(먼저 30~60초짜리). 링크를 디스코드 **데스크톱**과 **모바일**(iOS/Android 중 가진 것)에 붙여 바로 재생되는지 본다. 그다음 같은 클립을 길이·비트레이트를 바꿔(서버 `SHARE_VIDEO_KBPS` 를 올리거나 긴 클립) 약 25·50·75·100·150MB 로 올려 **임베드가 사라지는 크기**를 찾는다. 기록: 파일 크기, 길이, 비트레이트, 데스크톱/모바일 각각 재생·썸네일만·링크만, 첫 재생까지 걸린 시간, `curl -I <영상 주소>` 의 `Content-Type`·`Accept-Ranges`. 결과로 `SHARE_MAX_BYTES`·`SHARE_VIDEO_KBPS` 를 정하고 이 절과 spec 에 적는다.
+4. 공유 삭제 → 링크가 410 이고 영상 주소도 404 인지, 31일 뒤 버킷에서 `d30/` 객체가 사라지는지(수명 규칙).
+5. 문제가 없으면 GitHub 변수 `LUMIA_SHARE_ENABLED=1` 로 배포본을 빌드한다.
 
 ## 3. 릴리스 검증 자동화
 
@@ -170,6 +231,5 @@
 
 - **dak.gg 전적 조회로 캐릭터 채우기** — 닉네임 외부 전송(동의·개인정보 안내 추가 필요, "닉네임은 보내지 않는다" 약속과 충돌), HTML 구조 변경에 약함, 약관·반영 지연·닉네임 중복 미확인. 수동 보정으로 충분하면 안 한다.
 - **님블 Open API(`open-api.bser.io`)** — 쓸지 정하지 않았다. 명세는 개발 PC 에만 둔다(`docs/eternal-return-openapi.json`, 키 발급자만 볼 수 있는 자료라 git 제외).
-- **클립 공유 호스팅** — 앱과 분리된 별도 서비스로만. 영상은 앱 밖으로 보내지 않는다는 원칙 때문에 앱 안 업로드는 없다.
 - 하이라이트 자동 선별(원래의 팟지 목표), 한글 킬피드 판독, 사망 시점 정밀 검출.
 - 설치·사용자 수 신호 — 새 동의 항목을 만들지 않기로 결정(2026-09-27). 부족하다고 느낄 때 다시.
