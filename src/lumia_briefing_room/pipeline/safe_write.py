@@ -4,17 +4,34 @@ from __future__ import annotations
 
 import os
 import shutil
+import time
 from collections.abc import Callable
 from pathlib import Path
 
 from PIL import Image
 
 
+REPLACE_RETRY_ATTEMPTS = 40
+REPLACE_RETRY_DELAY_SEC = 0.05
+
+
+def _replace_with_retry(tmp: Path, path: Path) -> None:
+    """Windows 는 다른 요청이 대상 파일을 읽는 중이면 바꿔치기가 PermissionError(WinError 5)로 실패한다 — 잠깐 기다려 다시 시도한다."""
+    for attempt in range(REPLACE_RETRY_ATTEMPTS):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if attempt == REPLACE_RETRY_ATTEMPTS - 1:
+                raise
+            time.sleep(REPLACE_RETRY_DELAY_SEC)
+
+
 def _replace_from_tmp(path: Path, write: Callable[[Path], None]) -> None:
     tmp = path.with_name(f"{path.name}.tmp")
     try:
         write(tmp)
-        os.replace(tmp, path)
+        _replace_with_retry(tmp, path)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise

@@ -1,13 +1,14 @@
 import errno
 import json
 import shutil
+import threading
 from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
 
-from lumia_briefing_room.pipeline import game_cleanup
+from lumia_briefing_room.pipeline import game_cleanup, safe_write
 from lumia_briefing_room.pipeline.game_store import write_game_json
 from lumia_briefing_room.pipeline.orchestrator import _copy_game_asset
 from lumia_briefing_room.pipeline.portrait_scan import save_portrait_image
@@ -87,3 +88,29 @@ def test_a_failed_asset_copy_leaves_no_partial_file(tmp_path, monkeypatch):
     monkeypatch.setattr(shutil, "copy2", copy2)
     assert _copy_game_asset(src, dest) is None
     assert not dest.exists()
+
+
+def test_a_game_json_write_waits_while_another_request_is_reading_it(tmp_path):
+    (tmp_path / "game.json").write_bytes(json.dumps({"key": "old"}).encode())
+    reader = open(tmp_path / "game.json", "rb")
+    threading.Timer(0.3, reader.close).start()
+    write_game_json(tmp_path, {"key": "new"})
+    assert json.loads((tmp_path / "game.json").read_bytes()) == {"key": "new"}
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["game.json"]
+
+
+def test_a_game_json_that_stays_locked_fails_and_keeps_the_old_record(tmp_path, monkeypatch):
+    (tmp_path / "game.json").write_bytes(json.dumps({"key": "old"}).encode())
+    calls = []
+
+    def locked(src, dst):
+        calls.append(dst)
+        raise PermissionError(5, "Access is denied")
+
+    monkeypatch.setattr(safe_write.os, "replace", locked)
+    monkeypatch.setattr(safe_write, "REPLACE_RETRY_DELAY_SEC", 0)
+    with pytest.raises(PermissionError):
+        write_game_json(tmp_path, {"key": "new"})
+    assert len(calls) == safe_write.REPLACE_RETRY_ATTEMPTS
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["game.json"]
+    assert json.loads((tmp_path / "game.json").read_bytes()) == {"key": "old"}
