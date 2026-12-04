@@ -31,7 +31,15 @@
 | GET | `/v1/admin/diagnostics/{receiptId}` | **관리자 전용** 진단 번들 전문(환경 정보·로그 발췌). 접수 번호 형식이 아니면 404 |
 | GET | `/v1/admin/logs` | **관리자 전용** 오류 로그 항목을 펼쳐 최신순으로. `mode`·`installId`·`level`·`q`(메시지·예외 종류)·`limit`(최대 1000)·`offset` |
 | GET | `/v1/admin/logs/groups` | **관리자 전용** 같은 오류 묶음 집계(`fingerprint`, 없으면 예외 종류+메시지): 횟수·설치 수·처음/마지막 시각·대표 메시지, 많은 순 |
-| DELETE | `/v1/installs/{installId}` | 그 설치가 보낸 라벨·로그·진단(개발 모드 포함) 전부 삭제 |
+| DELETE | `/v1/installs/{installId}` | 그 설치가 보낸 라벨·로그·진단(개발 모드 포함)과 공유한 클립 전부 삭제 |
+| GET | `/v1/share/config` | 클립 공유가 켜져 있는지와 한도(`enabled`·`lifetimes`·`maxBytes`·`maxDurationSec`·`videoKbps`·`maxHeight`). 꺼져 있으면 `{enabled:false}` |
+| POST | `/v1/shares` | 공유 할당(`ShareCreate`) → 쿼터 확인 뒤 영상·썸네일용 **쓰기 전용 PAR**(객체 하나, 30분) → `{shareId, uploadUrl, thumbnailUploadUrl, uploadExpiresAt}` |
+| POST | `/v1/shares/{shareId}/complete` | 업로드 확인(객체 크기 검사, 넘으면 지움) → 쓰기 PAR 삭제·읽기 PAR 생성 → `ShareInfo`(`pageUrl` 등) |
+| GET | `/v1/installs/{installId}/shares` | 그 설치의 살아 있는 공유 목록 |
+| DELETE | `/v1/installs/{installId}/shares/{shareId}` | 공유 하나 즉시 삭제(객체·PAR) → 페이지 410 |
+| GET | `/v1/admin/shares` | **관리자 전용** 공유 전체(상태 포함) |
+| DELETE | `/v1/admin/shares/{shareId}` | **관리자 전용** 신고 대응 내리기 → 페이지 410 "운영자가 내린 클립" |
+| GET·HEAD | `/c/{shareId}` | 공유 페이지(토큰 없음). Open Graph `og:video`(읽기 PAR 주소)·`og:image`·`twitter:card=player` + `<video>`. 모르는 ID 404, 만료·삭제·내림 410 |
 
 **보관과 삭제**: 로그·진단 파일은 수신 후 `RETENTION_DAYS`(기본 90)일이 지나면 서버가 하루 한 번(그리고 시작할 때) 자동 삭제한다. 라벨은 삭제 요청 전까지 보관한다. [`docs/privacy.md`](../docs/privacy.md) 에 적은 보관 기간과 이 값이 같아야 한다.
 
@@ -40,6 +48,8 @@
 **요청 제한·차단·알림**: `/v1/*` 요청을 클라이언트 IP(caddy 가 붙인 `X-Forwarded-For` 의 마지막 값) 별로 세어, 10분 창에서 요청이 `RATE_LIMIT_REQUESTS`(기본 60)회를 넘거나 거부되는 요청(401·404·405·413·422)이 `RATE_LIMIT_FAILURES`(기본 15)회 쌓이면 그 IP 를 `BLOCK_SEC`(기본 3600)초 동안 차단한다(429 + `Retry-After`). `/healthz` 는 제외. **올바른 `X-Admin-Token` 을 단 `/v1/admin/*` 요청은 제한·차단에서 통째로 제외한다**(관리자 탭의 5초 자동 갱신이 제한에 걸려 운영자 본인이 차단당하던 문제, 이미 차단된 IP 에서도 관리자 조회는 된다). 틀린 관리자 토큰은 그대로 실패로 세어 차단한다(토큰 추측 방어). 정상 앱은 하루 1회 소량만 보내므로 임계값은 넉넉하다. **IP 는 receiver 프로세스 메모리에만 있고 디스크에 쓰지 않으며 재시작하면 사라진다.** 차단이 생기면 `DISCORD_WEBHOOK_URL` 로 알린다(IP 는 앞 두 자리만, 시간당 최대 10건). 웹훅 URL 은 비밀 값이라 서버 `.env` 와 로컬 `terraform.tfvars`(`discord_webhook_url`)에만 두고 저장소에 넣지 않는다. 비워 두면 알림 없이 차단만 한다. 한계: IP 기준이라 VPN 으로 우회할 수 있고, 같은 공유기 뒤 사용자는 한 IP 로 보인다.
 
 **일별 집계**(`data/stats/<날짜>.json`): 엔드포인트별 수신 건수·총/평균 바이트, 거부(422)된 요청 수와 거부 사유가 된 필드 이름, 허용 목록 밖이라 버린 필드 이름. 값(라벨 메모 포함)은 남기지 않는다. 앱과 서버 스키마가 어긋났는지, DB 가 필요한 규모인지 보는 자료다.
+
+**클립 공유**(설계·남은 것: [plan §2-11](../docs/plan.md)): `SHARE_BUCKET`·`SHARE_NAMESPACE`·`SHARE_REGION`·`SHARE_PUBLIC_URL`(예 `https://lumia.ncookie.site`)이 모두 있어야 켜진다 — 하나라도 비면 `/v1/share/config` 는 `{enabled:false}`, 나머지 공유 경로와 `/c/*` 는 404 다. 영상은 서버를 지나가지 않는다: 앱이 쓰기 PAR 로 오브젝트 스토리지에 직접 올리고 보는 사람은 읽기 PAR 로 직접 받는다. OCI 인증은 **인스턴스 주체**(`oci` SDK, 디스크에 키 없음 — 동적 그룹·정책은 infra 저장소 Terraform). 객체 이름 `d30/<id>.mp4|.jpg`·`d90/…`, 버킷 수명 규칙이 접두어별로 지우고, 서버도 하루 한 번(시작할 때도) 올리다 만 공유(30분)·만료된 공유의 객체를 지우며 끝난 기록은 만료 30일 뒤 지운다. 기록은 `data/shares/<shareId>.json`(설치 ID·크기·길이·해상도·시각·객체 이름·PAR ID — IP·제목 없음). 한도(환경변수, 기본값): `SHARE_MAX_BYTES` 200MB·`SHARE_MAX_DURATION_SEC` 180, 설치당 활성 `SHARE_INSTALL_MAX_ACTIVE` 20개·`SHARE_INSTALL_MAX_BYTES` 1.5GB·하루 생성 `SHARE_INSTALL_DAILY` 10회, 전체 `SHARE_TOTAL_MAX_BYTES` 15GB, 앱에 알려 주는 인코딩 `SHARE_VIDEO_KBPS` 6000·`SHARE_MAX_HEIGHT` 1080. 쿼터 거절은 409 + `detail.code`(`active-count`·`active-bytes`·`daily`·`server-full`). `/c/*` 는 IP 요청 제한 밖이다(디스코드 미리보기 봇이 가져간다).
 
 요청 본문 상한 20MB(`MAX_BODY_BYTES`, Caddy 는 21MB). 라벨 필드는 2026-09-25 에 앱의 실제 메타데이터(`ClipMetadata`)와 하나씩 대조해 확정했다(전송·제외 분류는 `contract/app-metadata-fields.json`).
 

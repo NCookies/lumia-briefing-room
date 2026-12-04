@@ -16,7 +16,7 @@ from lumia_briefing_room.pipeline.metadata import ClipMetadata
 CONTRACT = Path(__file__).resolve().parents[1] / "contract"
 SCHEMA = json.loads((CONTRACT / "receiver.schema.json").read_text(encoding="utf-8"))
 FIELDS = json.loads((CONTRACT / "app-metadata-fields.json").read_text(encoding="utf-8"))
-BATCH_DEFS = {"labels": "LabelBatch", "logs": "LogBatch", "diagnostics": "DiagnosticBundle"}
+BATCH_DEFS = {"labels": "LabelBatch", "logs": "LogBatch", "diagnostics": "DiagnosticBundle", "shares": "ShareCreate"}
 
 
 def _validator(name: str) -> Draft202012Validator:

@@ -597,6 +597,203 @@
           "minimum": 0
         }
       }
+    },
+    "shareId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9]{10}$"
+    },
+    "ShareConfig": {
+      "description": "GET /v1/share/config. 공유가 꺼진 서버는 {enabled:false} 만 준다. 앱은 enabled 가 true 일 때만 공유 버튼을 보인다.",
+      "type": "object",
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "lifetimes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              30,
+              90
+            ]
+          }
+        },
+        "maxBytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxDurationSec": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "videoKbps": {
+          "type": "integer",
+          "minimum": 100
+        },
+        "maxHeight": {
+          "type": "integer",
+          "minimum": 144
+        }
+      }
+    },
+    "ShareCreate": {
+      "description": "POST /v1/shares. 앱이 다시 인코딩한 H.264 영상의 크기·길이·해상도와 썸네일 크기. 제목·메모·닉네임·경로는 보내지 않는다.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "installId",
+        "schemaVersion",
+        "mode",
+        "lifetimeDays",
+        "sizeBytes",
+        "durationSec",
+        "width",
+        "height",
+        "thumbnailBytes"
+      ],
+      "properties": {
+        "installId": {
+          "$ref": "#/$defs/installId"
+        },
+        "schemaVersion": {
+          "$ref": "#/$defs/schemaVersion"
+        },
+        "mode": {
+          "$ref": "#/$defs/mode"
+        },
+        "lifetimeDays": {
+          "enum": [
+            30,
+            90
+          ]
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "durationSec": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 36000
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 8192
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 8192
+        },
+        "thumbnailBytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ShareTicket": {
+      "description": "POST /v1/shares 응답. 업로드 주소는 객체 하나에만 쓸 수 있는 쓰기 전용 PAR 이고 uploadExpiresAt 에 만료된다. 앱은 Content-Type 을 붙여 PUT 한다.",
+      "type": "object",
+      "required": [
+        "shareId",
+        "uploadUrl",
+        "thumbnailUploadUrl",
+        "uploadExpiresAt"
+      ],
+      "properties": {
+        "shareId": {
+          "$ref": "#/$defs/shareId"
+        },
+        "uploadUrl": {
+          "type": "string",
+          "pattern": "^https://",
+          "maxLength": 4000
+        },
+        "thumbnailUploadUrl": {
+          "type": "string",
+          "pattern": "^https://",
+          "maxLength": 4000
+        },
+        "uploadExpiresAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      }
+    },
+    "ShareComplete": {
+      "description": "POST /v1/shares/{shareId}/complete. 업로드를 마친 뒤 부른다.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "installId"
+      ],
+      "properties": {
+        "installId": {
+          "$ref": "#/$defs/installId"
+        }
+      }
+    },
+    "ShareInfo": {
+      "description": "complete 응답과 GET /v1/installs/{installId}/shares 의 항목.",
+      "type": "object",
+      "required": [
+        "shareId",
+        "pageUrl",
+        "lifetimeDays",
+        "sizeBytes",
+        "durationSec",
+        "createdAt",
+        "expiresAt"
+      ],
+      "properties": {
+        "shareId": {
+          "$ref": "#/$defs/shareId"
+        },
+        "pageUrl": {
+          "type": "string",
+          "pattern": "^https://",
+          "maxLength": 4000
+        },
+        "lifetimeDays": {
+          "enum": [
+            30,
+            90
+          ]
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      }
+    },
+    "ShareList": {
+      "type": "object",
+      "required": [
+        "shares"
+      ],
+      "properties": {
+        "shares": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ShareInfo"
+          }
+        }
+      }
     }
   }
 }

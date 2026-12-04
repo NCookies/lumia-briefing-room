@@ -10,7 +10,7 @@ from uuid import UUID
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, ValidationError
 
 from . import admin as admin_read
@@ -18,7 +18,9 @@ from .alerts import Alerter, discord_sender, mask_ip
 from .config import Settings, load_settings
 from .ratelimit import RateLimiter
 from .retention import purge_expired
-from .schemas import DiagnosticBundle, LabelBatch, LogBatch
+from .objectstore import ObjectStore, OciObjectStore
+from .schemas import DiagnosticBundle, LabelBatch, LogBatch, ShareComplete, ShareCreate
+from .shares import ShareError, ShareService
 from .stats import DailyStats
 from .storage import FileStore, list_labels
 
@@ -58,7 +60,9 @@ def client_ip(request: Request) -> str:
         return request.client.host if request.client else "unknown"
 
 
-def create_app(settings: Settings | None = None, alerter: Alerter | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, alerter: Alerter | None = None, object_store: ObjectStore | None = None
+) -> FastAPI:
     settings = settings or load_settings()
     store = FileStore(settings.data_dir)
     stats = DailyStats(settings.data_dir)
@@ -71,6 +75,25 @@ def create_app(settings: Settings | None = None, alerter: Alerter | None = None)
             f"[lumia receiver] 차단: {mask_ip(ip)} — {REASONS.get(reason, reason)} "
             f"({settings.rate_limit_window_sec // 60}분 기준, {settings.block_sec // 60}분간 차단)"
         )
+
+    share_state: dict = {"service": None}
+
+    def shares() -> ShareService:
+        if not settings.share_enabled:
+            raise HTTPException(status_code=404, detail="not found")
+        if share_state["service"] is None:
+            try:
+                store = object_store or OciObjectStore(
+                    namespace=settings.share_namespace, bucket=settings.share_bucket, region=settings.share_region
+                )
+            except Exception:
+                log.exception("object storage client failed")
+                raise HTTPException(status_code=503, detail="share storage unavailable")
+            share_state["service"] = ShareService(settings.data_dir, settings, store)
+        return share_state["service"]
+
+    def share_error(e: ShareError) -> JSONResponse:
+        return JSONResponse({"detail": {"code": e.code, "message": e.message}}, status_code=e.status)
 
     limiter = RateLimiter(
         window_sec=settings.rate_limit_window_sec,
@@ -88,6 +111,10 @@ def create_app(settings: Settings | None = None, alerter: Alerter | None = None)
                     removed = await asyncio.to_thread(purge_expired, settings.data_dir, settings.retention_days)
                     if removed:
                         log.info("purged %d expired files", removed)
+                    if settings.share_enabled:
+                        swept = await asyncio.to_thread(shares().sweep)
+                        if swept:
+                            log.info("swept %d shares", swept)
                 except Exception:
                     log.exception("retention purge failed")
                 await asyncio.sleep(settings.purge_interval_sec)
@@ -99,6 +126,7 @@ def create_app(settings: Settings | None = None, alerter: Alerter | None = None)
             task.cancel()
 
     app = FastAPI(title="receiver", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app.state.share_store = object_store
 
     @app.middleware("http")
     async def limit_body(request: Request, call_next):
@@ -242,6 +270,74 @@ def create_app(settings: Settings | None = None, alerter: Alerter | None = None)
 
     @app.delete("/v1/installs/{install_id}", dependencies=[Depends(require_token)])
     def delete_install(install_id: UUID):
-        return {"deleted": store.delete_install(install_id)}
+        deleted = store.delete_install(install_id)
+        if settings.share_enabled:
+            deleted = shares().delete_install(str(install_id)) or deleted
+        return {"deleted": deleted}
+
+    @app.get("/v1/share/config", dependencies=[Depends(require_token)])
+    def share_config():
+        if not settings.share_enabled:
+            return {"enabled": False}
+        return shares().config()
+
+    @app.post("/v1/shares", dependencies=[Depends(require_token)])
+    async def create_share(request: Request):
+        service = shares()
+        body, error = await parse(request, "shares", ShareCreate)
+        if error:
+            return error
+        try:
+            return await run_in_threadpool(
+                service.create, install_id=str(body.installId), mode=body.mode, lifetime_days=body.lifetimeDays,
+                size_bytes=body.sizeBytes, duration_sec=body.durationSec, width=body.width, height=body.height,
+                thumbnail_bytes=body.thumbnailBytes,
+            )
+        except ShareError as e:
+            return share_error(e)
+
+    @app.post("/v1/shares/{share_id}/complete", dependencies=[Depends(require_token)])
+    async def complete_share(share_id: str, request: Request):
+        service = shares()
+        body, error = await parse(request, "shares-complete", ShareComplete)
+        if error:
+            return error
+        try:
+            return await run_in_threadpool(service.complete, share_id, str(body.installId))
+        except ShareError as e:
+            return share_error(e)
+
+    @app.get("/v1/installs/{install_id}/shares", dependencies=[Depends(require_token)])
+    def list_shares(install_id: UUID):
+        return {"shares": shares().list_for(str(install_id))}
+
+    @app.delete("/v1/installs/{install_id}/shares/{share_id}", dependencies=[Depends(require_token)])
+    def delete_share(install_id: UUID, share_id: str):
+        return {"deleted": shares().delete(share_id, str(install_id))}
+
+    @app.get("/v1/admin/shares", dependencies=[Depends(require_admin)])
+    def admin_shares():
+        return {"shares": shares().admin_list()}
+
+    @app.delete("/v1/admin/shares/{share_id}", dependencies=[Depends(require_admin)])
+    def admin_take_down(share_id: str):
+        if not shares().take_down(share_id):
+            raise HTTPException(status_code=404, detail="not found")
+        return {"removed": True}
+
+    @app.api_route("/c/{share_id}", methods=["GET", "HEAD"])
+    def share_page(share_id: str, request: Request):
+        if not settings.share_enabled:
+            raise HTTPException(status_code=404, detail="not found")
+        status, page = shares().page(share_id)
+        headers = {
+            "Cache-Control": "public, max-age=300" if status == 200 else "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            "Content-Security-Policy": "default-src 'none'; media-src https:; img-src https:; style-src 'unsafe-inline'",
+        }
+        if request.method == "HEAD":
+            return Response(status_code=status, headers=headers, media_type="text/html; charset=utf-8")
+        return HTMLResponse(page, status_code=status, headers=headers)
 
     return app

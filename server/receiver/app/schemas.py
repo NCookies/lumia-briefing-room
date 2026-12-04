@@ -127,3 +127,19 @@ class LogBatch(_Allowlist):
 
 class DiagnosticBundle(LogBatch):
     displayId: str = Field(pattern=r"^LUMIA-[0-9A-Z]{4}-[0-9A-Z]{4}$")
+
+
+class ShareCreate(_Allowlist):
+    installId: UUID
+    schemaVersion: SchemaVersion
+    mode: Mode
+    lifetimeDays: Literal[30, 90]
+    sizeBytes: int = Field(ge=1)
+    durationSec: float = Field(gt=0, le=36000)
+    width: int = Field(ge=16, le=8192)
+    height: int = Field(ge=16, le=8192)
+    thumbnailBytes: int = Field(ge=0)
+
+
+class ShareComplete(_Allowlist):
+    installId: UUID

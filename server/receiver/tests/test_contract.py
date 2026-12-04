@@ -13,6 +13,7 @@ from jsonschema import Draft202012Validator
 
 from app.config import Settings
 from app.main import create_app
+from app.objectstore import MemoryObjectStore
 
 CONTRACT = Path(__file__).resolve().parents[3] / "contract"
 SCHEMA = json.loads((CONTRACT / "receiver.schema.json").read_text(encoding="utf-8"))
@@ -22,7 +23,9 @@ ENDPOINTS = {
     "labels": ("/v1/labels", "LabelBatch", "LabelResponse"),
     "logs": ("/v1/logs", "LogBatch", "LogResponse"),
     "diagnostics": ("/v1/diagnostics", "DiagnosticBundle", "DiagnosticResponse"),
+    "shares": ("/v1/shares", "ShareCreate", "ShareTicket"),
 }
+SHARE = dict(share_bucket="b", share_namespace="n", share_region="r", share_public_url="https://lumia.example")
 
 
 def _validator(name: str) -> Draft202012Validator:
@@ -44,8 +47,8 @@ def _cases(outcome: str):
 
 @pytest.fixture
 def client(tmp_path):
-    settings = Settings(data_dir=tmp_path, api_tokens=(TOKEN,), max_body_bytes=1_000_000)
-    return TestClient(create_app(settings)), tmp_path
+    settings = Settings(data_dir=tmp_path, api_tokens=(TOKEN,), max_body_bytes=1_000_000, **SHARE)
+    return TestClient(create_app(settings, object_store=MemoryObjectStore("https://objects.example"))), tmp_path
 
 
 def _post(c, kind, path):
@@ -92,6 +95,22 @@ def test_label_fields_match_the_schema():
     pairs = {
         "Label": schemas.Label, "LabelBatch": schemas.LabelBatch, "Environment": schemas.Environment,
         "LogEntry": schemas.LogEntry, "LogBatch": schemas.LogBatch, "DiagnosticBundle": schemas.DiagnosticBundle,
+        "ShareCreate": schemas.ShareCreate, "ShareComplete": schemas.ShareComplete,
     }
     for name, model in pairs.items():
         assert set(model.model_fields) == set(SCHEMA["$defs"][name]["properties"]), name
+
+
+def test_share_responses_match_the_schema(client):
+    c, _ = client
+    store = c.app.state.share_store
+    assert not list(_validator("ShareConfig").iter_errors(c.get("/v1/share/config", headers={"X-Api-Token": TOKEN}).json()))
+    body = json.loads((CONTRACT / "fixtures" / "shares" / "valid" / "thirty-days.json").read_text(encoding="utf-8"))
+    ticket = c.post("/v1/shares", json=body, headers={"X-Api-Token": TOKEN}).json()
+    store.upload(ticket["uploadUrl"], 100)
+    complete = {"installId": body["installId"]}
+    assert not list(_validator("ShareComplete").iter_errors(complete))
+    info = c.post(f"/v1/shares/{ticket['shareId']}/complete", json=complete, headers={"X-Api-Token": TOKEN}).json()
+    assert not list(_validator("ShareInfo").iter_errors(info))
+    listed = c.get(f"/v1/installs/{body['installId']}/shares", headers={"X-Api-Token": TOKEN}).json()
+    assert not list(_validator("ShareList").iter_errors(listed)) and listed["shares"]
