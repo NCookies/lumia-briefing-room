@@ -167,7 +167,7 @@ export function GameList({
     const summary = games?.find((g) => g.key === open)
     return (
       <>
-        <GameViewer key={`${open}-${viewerTick}`} active={active} gameKey={open} initialSelected={nav.openCand} backLabel={nav.backLabel} autoPlay={viewerTick === 0 && nav.userOpened} onMissing={nav.missing} onBack={nav.close} onChanged={load} menu={summary && viewerDelete.menuFor(open, summary, [gameEdit.menuItem(open, summary), reanalyzeItem(open)])} />
+        <GameViewer key={`${open}-${viewerTick}`} active={active} gameKey={open} initialSelected={nav.openCand} backLabel={nav.backLabel} autoPlay={viewerTick === 0 && nav.userOpened} onMissing={nav.missing} onBack={nav.close} onChanged={load} menu={summary && viewerDelete.menuFor(open, summary, [...gameEdit.menuItems(open, summary), reanalyzeItem(open)])} />
         {viewerDelete.dialog}
         {gameEdit.dialog}
       </>
@@ -263,7 +263,7 @@ export function GameList({
                 time={{ main: formatShort(g.matchStartUtc), sub: g.matchStartUtc ? formatAgo(g.matchStartUtc) : '' }}
                 due={cleanup[g.key]}
                 matchText={matchLabel(g.match)}
-                menu={gameDelete.menuFor(g.key, g, [gameEdit.menuItem(g.key, g), reanalyzeItem(g.key)])}
+                menu={gameDelete.menuFor(g.key, g, [...gameEdit.menuItems(g.key, g), reanalyzeItem(g.key)])}
                 onRename={(title) => void gameEdit.saveTitle(g.key, title)}
                 onOpen={() => {
                   rememberScroll()

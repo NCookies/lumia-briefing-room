@@ -1,6 +1,6 @@
 import { cleanupReasonTooltip, dueBadge, preserveLabel, type CleanupPreviewEntry } from '../cleanupPreview'
 import { gameHeadline, matchTypeLabel, recordingStopLabel, type GameSummary } from '../games'
-import { gameAssetUrl } from '../gamesApi'
+import { rowPortraits } from '../portraitEdit'
 import { FULL_VIDEO_MISSING_HELP, RECORDING_STOPPED_HELP } from '../helpTexts'
 import { HelpTip } from './HelpTip'
 import { formatBytes } from '../retention'
@@ -55,17 +55,11 @@ export function GameRow({ game: g, time, due, onOpen, onPin, rebuild, job, menu,
           </div>
         </div>
         <div className="flex w-[17.5rem] shrink-0 items-center gap-1">
-          {(['me', 'teammate1', 'teammate2'] as const).map((slot) =>
-            g.portraits[slot] ? (
-              <div key={slot} className="aspect-[157/77] h-11 shrink-0 overflow-hidden rounded-md border border-white/10">
-                <img
-                  className={`h-full w-full object-cover ${slot === 'me' ? 'origin-right scale-[1.08]' : ''}`}
-                  src={gameAssetUrl(g.key, g.portraits[slot]!)}
-                  alt=""
-                />
-              </div>
-            ) : null,
-          )}
+          {rowPortraits(g.key, g).map(({ slot, url }) => (
+            <div key={slot} className="aspect-[157/77] h-11 shrink-0 overflow-hidden rounded-md border border-white/10" data-portrait={slot}>
+              {url && <img className={`h-full w-full object-cover ${slot === 'me' ? 'origin-right scale-[1.08]' : ''}`} src={url} alt="" />}
+            </div>
+          ))}
         </div>
         <div className="w-32 shrink-0 text-sm">
           <div className="font-hud text-[15px] text-zinc-100">{time.main}</div>

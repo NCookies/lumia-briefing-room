@@ -351,7 +351,7 @@ export function VodGameList({
     const summary = games?.find((g) => g.key === open)
     return (
       <>
-        <GameViewer key={`${open}-${viewerTick}`} active={active} gameKey={open} initialSelected={nav.openCand} autoPlay={nav.userOpened} onMissing={nav.missing} backLabel={nav.backLabel ?? '← 영상 목록'} onBack={nav.close} onChanged={reloadGames} menu={summary && viewerDelete.menuFor(open, summary, [gameEdit.menuItem(open, summary)])} />
+        <GameViewer key={`${open}-${viewerTick}`} active={active} gameKey={open} initialSelected={nav.openCand} autoPlay={nav.userOpened} onMissing={nav.missing} backLabel={nav.backLabel ?? '← 영상 목록'} onBack={nav.close} onChanged={reloadGames} menu={summary && viewerDelete.menuFor(open, summary, gameEdit.menuItems(open, summary))} />
         {viewerDelete.dialog}
         {gameEdit.dialog}
       </>
@@ -503,7 +503,7 @@ export function VodGameList({
                           game={g}
                           time={vodGameTime(g)}
                           matchText={matchLabel(g.match)}
-                          menu={gameDelete.menuFor(g.key, g, [gameEdit.menuItem(g.key, g)])}
+                          menu={gameDelete.menuFor(g.key, g, gameEdit.menuItems(g.key, g))}
                           onRename={(title) => void gameEdit.saveTitle(g.key, title)}
                           due={cleanup[g.key]}
                           onOpen={() => {

@@ -107,3 +107,10 @@ test('자동 정리 탭은 지우는 순서와 삭제 예정 버튼이 흐린 �
 test('어느 안내도 자동 정리가 기본으로 꺼져 있다고 말하지 않는다', () => {
   for (const s of allTexts) assert.doesNotMatch(s, /자동 정리(는|가)? 기본(적으로|으로)? 꺼/, s)
 })
+
+test('판독이 틀렸을 때 게임 정보 수정과 초상화 고치기로 고치고 다시 분석해도 유지된다고 말한다', () => {
+  assert.match(all, /게임 정보 수정하기/)
+  assert.match(all, /초상화 고치기/)
+  assert.match(all, /이 캐릭터 아님/)
+  assert.match(all, /다시 분석해도 바뀌지 않/)
+})

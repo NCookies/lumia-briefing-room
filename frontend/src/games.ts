@@ -64,6 +64,9 @@ export interface GameSummary {
   matchResultSource?: 'manual' | null
   title?: string | null
   portraits: Record<string, string | null>
+  /** `manual` 이면 사용자가 고친 초상화라 다시 분석이 덮어쓰지 않는다(`초상화 고치기`). */
+  portraitsSource?: string | null
+  portraitsEditedAt?: string | null
   pinned: boolean
   sourceIncomplete: boolean
   hasFullVideo: boolean

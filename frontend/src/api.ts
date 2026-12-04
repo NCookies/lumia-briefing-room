@@ -112,12 +112,6 @@ export function resultImageUrl(id: string): string {
   return `${BASE}/clips/${id}/result-image`
 }
 
-export type PortraitSlot = 'me' | 'teammate1' | 'teammate2'
-
-export function characterPortraitUrl(id: string, slot: PortraitSlot): string {
-  return `${BASE}/clips/${id}/character-portrait/${slot}`
-}
-
 export function thumbnailUrl(id: string, version?: number): string {
   return `${BASE}/clips/${id}/thumbnail${version === undefined ? '' : `?v=${version}`}`
 }

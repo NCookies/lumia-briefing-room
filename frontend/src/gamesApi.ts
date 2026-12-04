@@ -1,6 +1,7 @@
 import type { RebuildStatus } from './legacyGame'
 import type { ReanalyzeMode, ReanalyzeStatus } from './reanalyze'
 import type { GameEditPatch } from './gameEdit'
+import type { PortraitFrame, PortraitSave } from './portraitEdit'
 import type { ClipSource } from './clipViewer'
 import type { Candidate, CandidateUser, GameDetail, GameSummary } from './games'
 
@@ -130,4 +131,14 @@ export async function startReanalyze(key: string): Promise<ReanalyzeStatus> {
 
 export async function getReanalyzeStatus(key: string): Promise<ReanalyzeStatus> {
   return jsonOrThrow(await fetch(`${BASE}/${key}/reanalyze/status`), '다시 분석 상태 확인')
+}
+
+/** 초상화 고치기: 풀영상 앞부분에서 고를 수 있는 선택 화면 장면(풀영상을 읽으므로 몇 초 걸린다). */
+export async function getPortraitFrames(key: string): Promise<PortraitFrame[]> {
+  return (await jsonOrThrow<{ frames: PortraitFrame[] }>(await fetch(`${BASE}/${key}/portrait-frames`), '장면 찾기')).frames
+}
+
+/** 고친 초상화를 저장하고 잠근다(다시 분석해도 유지, 서버가 그 게임의 클립에도 같은 그림을 쓴다). */
+export async function savePortraits(key: string, body: PortraitSave): Promise<GameSummary> {
+  return jsonOrThrow(await send('POST', `${BASE}/${key}/portraits`, body), '초상화 저장')
 }

@@ -1,4 +1,4 @@
-import { characterPortraitUrl, type PortraitSlot } from '../api'
+import { clipPortraitUrl, type PortraitSlot } from '../portraitEdit'
 import type { Clip } from '../types'
 
 interface Props {
@@ -24,7 +24,7 @@ export function PortraitRow({ clip, size = 'md' }: Props) {
         >
           {clip && hasPath(clip) && (
             <img
-              src={characterPortraitUrl(clip.id, slot)}
+              src={clipPortraitUrl(clip.id, slot, clip.portraitsEditedAt)}
               alt={label}
               className="h-full w-full object-cover"
               onError={(e) => {

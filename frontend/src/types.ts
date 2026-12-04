@@ -79,7 +79,8 @@ export interface Clip {
   myCharacter: string | null
   teamCharacters: string[]
   myCharacterPortraitPath?: string | null
-  teammatePortraitPaths?: string[]
+  teammatePortraitPaths?: (string | null)[]
+  portraitsEditedAt?: string | null
   matchResultSource?: 'manual' | null
   pinned: boolean
   matchKills: number | null
