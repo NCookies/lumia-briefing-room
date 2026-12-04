@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { candidateTitle, effectiveRange, formatClock, isDismissed, isSaved, type Candidate } from '../games'
+import { TAG_FILTERS, type TagFilter } from '../candidateFilter'
 import { rowState } from '../archive'
 import { rangeModified } from '../playerBar'
 import { ClipMemoInput } from './ClipMemoInput'
@@ -7,6 +8,10 @@ import { BookmarkFilledIcon, BookmarkIcon, EditIcon } from './ViewerIcons'
 
 interface Props {
   cands: Candidate[]
+  tagFilter: TagFilter
+  /** 칩마다 그 필터를 켰을 때의 후보 수. */
+  tagCounts: Record<TagFilter, number>
+  onTagFilter: (filter: TagFilter) => void
   duration: number
   selectedId: string | null
   currentId: string | null
@@ -77,10 +82,30 @@ export function ViewerCandidates(p: Props) {
         <input type="checkbox" checked={p.showDismissed} onChange={(e) => p.onToggleDismissed(e.target.checked)} />
         삭제한 후보도 보기
       </label>
+      <div role="group" aria-label="후보 필터" className="flex flex-wrap items-center gap-1.5">
+        {TAG_FILTERS.map((f) => {
+          const on = p.tagFilter === f.id
+          const empty = p.tagCounts[f.id] === 0 && !on
+          return (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={on}
+              disabled={empty}
+              className={`rounded-md border px-2.5 py-0.5 text-xs transition active:scale-95 disabled:opacity-40 ${
+                on ? 'border-sky-400/80 bg-sky-500/20 text-sky-200' : 'border-zinc-600/70 bg-zinc-800/60 text-zinc-300 hover:bg-zinc-700 hover:text-white'
+              }`}
+              onClick={() => p.onTagFilter(f.id)}
+            >
+              {f.label} {p.tagCounts[f.id]}
+            </button>
+          )
+        })}
+      </div>
       <ul ref={list} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-0.5">
         {p.cands.length === 0 && (
           <li className="text-xs text-zinc-500">
-            교전 후보가 없습니다. 영상에서 원하는 곳으로 가서 "+ 여기서 구간 추가"를 누르세요.
+            {p.tagFilter === 'all' ? '교전 후보가 없습니다. 영상에서 원하는 곳으로 가서 "+ 여기서 구간 추가"를 누르세요.' : '이 필터에 맞는 후보가 없습니다. 전체를 누르면 모두 보입니다.'}
           </li>
         )}
         {p.cands.map((c) => {

@@ -220,3 +220,30 @@ def test_V11_play_candidates_only_skips_the_gaps_and_the_deleted(go, page, shot)
     page.keyboard.press("Space")
     page.wait_for_timeout(1500)
     assert video_state(page)["t"] < 11
+
+
+def test_V12_candidate_filter_chips_narrow_the_list_and_the_clip_jumps(go, page, shot):
+    open_game(page, go)
+    page.wait_for_function("() => document.querySelector('video') && document.querySelector('video').duration > 0", timeout=15000)
+    page.keyboard.press("Space")
+    candidates = page.get_by_test_id("viewer-candidates")
+    expect(candidates).to_contain_text("후보 3개")
+    expect(candidates.get_by_role("button", name="전체 3")).to_have_attribute("aria-pressed", "true")
+    expect(candidates.get_by_role("button", name="어시 0")).to_be_disabled()
+    candidates.get_by_role("button", name="킬 2").click()
+    expect(candidates).to_contain_text("후보 2개")
+    expect(candidates.get_by_text("20260930_002400_02")).to_have_count(0)
+    expect(candidates.get_by_role("button", name="킬 2")).to_have_attribute("aria-pressed", "true")
+    expect(candidates.get_by_role("button", name="전체 3")).to_have_attribute("aria-pressed", "false")
+    page.wait_for_timeout(300)
+    shot("candidate_filter")
+    set_time(page, 0)
+    page.keyboard.press("Control+ArrowRight")
+    page.wait_for_timeout(300)
+    assert 2.5 < video_state(page)["t"] < 4
+    page.keyboard.press("Control+ArrowRight")
+    page.wait_for_timeout(300)
+    assert video_state(page)["t"] > 16
+    candidates.get_by_role("button", name="전체 3").click()
+    expect(candidates).to_contain_text("후보 3개")
+    expect(candidates.get_by_text("20260930_002400_02")).to_be_visible()

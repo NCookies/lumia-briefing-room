@@ -17,6 +17,7 @@ import { moveClipsToCategory } from '../categoriesApi'
 import { EMPTY_HISTORY, pushEdit, redoStep, remapId, undoStep, type Edit } from '../editHistory'
 import { applyMark, candidateAtTime, newRangeAround, rangeModified, zoomBy, zoomView, type View } from '../playerBar'
 import { formatSpeed, frameStepTarget, loadSpeed, saveSpeed, stepSpeed } from '../playbackSpeed'
+import { filterCandidates, tagFilterCounts, type TagFilter } from '../candidateFilter'
 import { tourSpans, tourStep } from '../candidateTour'
 import { loadVolume, saveVolume, stepVolume, type VolumeState } from '../volume'
 import { isLegacyWithoutVideo } from '../legacyGame'
@@ -95,6 +96,7 @@ export function GameViewer({
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef(0)
   const [tourOn, setTourOn] = useState(false)
+  const [tagFilter, setTagFilter] = useState<TagFilter>('all')
   const [showDismissed, setShowDismissed] = useState(false)
   const ask = useConfirm()
   const [memoOpenId, setMemoOpenId] = useState<string | null>(null)
@@ -139,7 +141,9 @@ export function GameViewer({
 
   const duration = game?.fullVideo?.durationSec ?? 0
   const cands = useMemo(() => (game ? visibleCandidates(game, showDismissed) : []), [game, showDismissed])
-  const barCands = useMemo(() => cands.filter((c) => !isDismissed(c)), [cands])
+  const shown = useMemo(() => filterCandidates(cands, tagFilter), [cands, tagFilter])
+  const tagCounts = useMemo(() => tagFilterCounts(cands), [cands])
+  const barCands = useMemo(() => shown.filter((c) => !isDismissed(c)), [shown])
   const selectedCand = cands.find((c) => c.id === selected) ?? null
   const noVideoClip = useMemo(
     () => (selectedCand?.user.savedClipId ? selectedCand : (cands.find((c) => c.user.savedClipId && !isDismissed(c)) ?? null)),
@@ -147,11 +151,11 @@ export function GameViewer({
   )
   const rangeOf = (c: Candidate): [number, number] => overrides[c.id] ?? effectiveRange(c, duration)
   const view: View = zoomWindow ?? [0, duration]
-  const currentId = candidateAtTime(cands, time, duration)?.id ?? null
+  const currentId = candidateAtTime(shown, time, duration)?.id ?? null
 
   const spans = useMemo(
-    () => tourSpans(cands, duration, (c) => overrides[c.id] ?? effectiveRange(c, duration)),
-    [cands, duration, overrides],
+    () => tourSpans(shown, duration, (c) => overrides[c.id] ?? effectiveRange(c, duration)),
+    [shown, duration, overrides],
   )
 
   const seek = (t: number) => {
@@ -356,7 +360,7 @@ export function GameViewer({
 
   const jump = (direction: 'prev' | 'next') => {
     if (!game) return
-    const target = neighborCandidate(visibleCandidates(game), time, direction, duration)
+    const target = neighborCandidate(shown, time, direction, duration)
     if (target) select(target)
   }
 
@@ -580,7 +584,10 @@ export function GameViewer({
 
   const panel = (
     <ViewerCandidates
-      cands={cands}
+      cands={shown}
+      tagFilter={tagFilter}
+      tagCounts={tagCounts}
+      onTagFilter={setTagFilter}
       duration={duration}
       selectedId={selected}
       currentId={currentId}
