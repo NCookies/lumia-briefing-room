@@ -84,6 +84,7 @@ class World:
             USERPROFILE=str(self.home), LUMIA_FFMPEG=self.ffmpeg, PYTHONIOENCODING="utf-8",
         )
         env.pop("LUMIA_PROFILE", None)
+        env.pop("LUMIA_SHARE_ENABLED", None)
         return env
 
     @property
@@ -288,19 +289,26 @@ def free_port() -> int:
 
 
 class Server:
-    def __init__(self, world: World):
+    def __init__(self, world: World, share: str | None = None):
         self.world = world
+        self.share = share
         self.port = free_port()
         self.url = f"http://127.0.0.1:{self.port}"
         self.log_path = world.home / "server.log"
         self.clipboard_path = world.home / "fake_clipboard.json"
+        self.share_log_path = world.home / "fake_share.json"
         self.proc: subprocess.Popen | None = None
 
     def start(self, timeout: float = 40.0) -> "Server":
         log = open(self.log_path, "wb")
+        share_args: list[str] = []
+        if self.share:
+            share_args = ["--fake-share", str(self.share_log_path)]
+            if self.share == "disabled":
+                share_args.append("--fake-share-disabled")
         self.proc = subprocess.Popen(
             [sys.executable, str(ROOT / "e2e" / "run_server.py"), "--config", str(self.world.config_path),
-             "--port", str(self.port), "--fake-clipboard", str(self.clipboard_path)],
+             "--port", str(self.port), "--fake-clipboard", str(self.clipboard_path), *share_args],
             cwd=ROOT, env=self.world.env, stdout=log, stderr=subprocess.STDOUT,
         )
         deadline = time.monotonic() + timeout
@@ -325,6 +333,10 @@ class Server:
     def copied_files(self) -> list[str]:
         """가짜 클립보드(`run_server.py --fake-clipboard`)에 올라온 파일 경로. 실제 클립보드는 건드리지 않는다."""
         return json.loads(self.clipboard_path.read_text(encoding="utf-8")) if self.clipboard_path.exists() else []
+
+    def share_requests(self) -> list[dict]:
+        """가짜 공유 수신기(`run_server.py --fake-share`)가 받은 요청(메서드·주소·JSON 본문). 네트워크는 쓰지 않는다."""
+        return json.loads(self.share_log_path.read_text(encoding="utf-8")) if self.share_log_path.exists() else []
 
     def restart(self) -> None:
         self.stop()

@@ -67,9 +67,10 @@ def launch(world):
     """`launch()` 로 서버를 띄운다. 시드를 넣고 싶으면 띄우기 전에 world 를 채운다."""
     servers: list[Server] = []
 
-    def _launch(*, consented: bool = True, extra_config: dict | None = None) -> Server:
+    def _launch(*, consented: bool = True, extra_config: dict | None = None, share: str | None = None) -> Server:
+        """`share`: None=진짜 공유 관리자(스위치 꺼짐), "on"=가짜 수신기, "disabled"=서버가 공유 꺼짐으로 답하는 가짜 수신기."""
         world.write_config(consented=consented, extra=extra_config)
-        server = Server(world).start()
+        server = Server(world, share=share).start()
         servers.append(server)
         return server
 

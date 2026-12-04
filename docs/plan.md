@@ -92,7 +92,7 @@
 
 ### 2-11. 클립 공유 — 짧은 링크로 디스코드에서 바로 재생 (설계 2026-12-04)
 
-**남은 것**(서버·앱 백엔드는 구현 — [spec/deploy.md §9·§11](spec/deploy.md)): ① 앱 화면(재생 화면 `공유` 버튼·확인 창·진행률·링크 복사, 내가 공유한 링크) ② infra 저장소 `work/clip-share` 브랜치의 Terraform·compose·Caddy 를 사람이 적용 ③ 디스코드 실측(아래 "사람이 할 일") ④ 실측 결과로 `SHARE_VIDEO_KBPS`·`SHARE_MAX_BYTES` 조정 ⑤ 배포본 빌드에 `LUMIA_SHARE_ENABLED=1` 을 넣어 켜기.
+**남은 것**(서버·앱 백엔드·앱 화면은 구현 — [spec/deploy.md §9·§11](spec/deploy.md)): ① infra 저장소 `work/clip-share` 브랜치의 Terraform·compose·Caddy 를 사람이 적용 ② 디스코드 실측(아래 "사람이 할 일") ③ 실측 결과로 `SHARE_VIDEO_KBPS`·`SHARE_MAX_BYTES` 조정 ④ 배포본 빌드에 `LUMIA_SHARE_ENABLED=1` 을 넣어 켜기.
 
 **원칙 변경(소유자 결정)**: "영상은 밖으로 보내지 않는다" → "**사용자가 공유를 누르고 확인한 그 클립 하나만** 올린다. 그 밖의 영상·이미지는 어떤 경우에도 보내지 않는다". SPEC §2("사용자가 누른 동작에만")와 맞고, 진단 정보 보내기처럼 **누를 때마다 확인 창**이 동의다 → 동의 버전(`consent.version`)은 올리지 않는다(백그라운드로 보내는 항목이 늘지 않음). SPEC §3·README·privacy.md·spec/deploy.md 는 업로드를 처음 가능하게 하는 앱 커밋에서 같이 고친다.
 
