@@ -234,3 +234,72 @@ def test_a_saved_clip_whose_info_file_was_lost_still_opens_by_its_clip_id(world)
     assert world.client.get(f"/api/clips/{clip_id}/video").status_code == 200
     assert world.client.get(f"/api/clips/{clip_id}/proxy").status_code == 200
     assert world.client.get("/api/clips/20261002_000000_01").status_code == 404
+
+
+def bulk_delete(w: World, clip_ids: set[str]):
+    items = [i["relPath"] for i in w.client.post("/api/clip-cleanup/preview", json={}).json()["items"] if i["id"] in clip_ids]
+    return w.client.post("/api/clip-cleanup/delete", json={"items": items})
+
+
+@pytest.mark.parametrize("state", STATES)
+def test_bulk_cleanup_removes_chosen_clips_and_they_never_come_back(world, state):
+    """클립 탭 일괄 정리: 고른 클립만 지워지고 게임 행은 남으며, 앱을 다시 켜도(영상 게임 이전 코드 포함) 클립이 돌아오지 않는다."""
+    world.seed(**STATES[state])
+    counts = lambda: {c["name"]: c["clipCount"] for c in world.client.get("/api/categories").json()["categories"]}
+    before = counts()
+    chosen = {i["id"] for i in world.client.post("/api/clip-cleanup/preview", json={}).json()["items"]}
+
+    response = bulk_delete(world, chosen)
+
+    assert response.status_code == 200 and response.json()["deleted"] == before["자동 보관"] + before["보관함"]
+    assert counts()["자동 보관"] == 0 and counts()["보관함"] == 0
+    assert world.listed() == {world.key(1), world.key(2)}
+    world.restart()
+    assert migrate_legacy_vod_games(world.resolved.library_vod, world.resolved.games_vod) == []
+    assert counts()["자동 보관"] == 0 and counts()["보관함"] == 0
+    assert world.listed() == {world.key(1), world.key(2)}
+    assert world.client.get("/api/clip-cleanup/orphans").json()["orphans"] == []
+
+
+def test_bulk_cleanup_of_a_deleted_steam_games_last_clip_does_not_revive_the_game(world):
+    """스팀 클립만 남은 옛 게임(plan §2-9): 게임을 지우고 남긴 보관 클립을 일괄 정리로 지우면 게임 기록(.games)이 생겨도 앱을 다시 켤 때 게임이 되살아나지 않는다."""
+    from lumia_briefing_room.pipeline.legacy_games import migrate_legacy_games
+
+    lib = world.resolved.library_steam
+    lib.mkdir(parents=True, exist_ok=True)
+    clip_id = "20260930_002400_01"
+    (lib / f"{clip_id}.json").write_text(json.dumps({
+        "title": "t", "sessionDir": "bg_1", "matchStartUtc": "2026-09-30T00:24:00Z", "tags": [], "pinned": False,
+        "matchResult": {"placement": 3, "outcome": "x"},
+    }), encoding="utf-8")
+    video = world.resolved.clips_root / "보관함" / f"{clip_id}.mp4"
+    video.parent.mkdir(parents=True, exist_ok=True)
+    video.write_bytes(b"c" * 100)
+    [key] = migrate_legacy_games(lib, world.resolved.games_steam)
+    steam_keys = lambda: {g["key"] for g in world.client.get("/api/games", params={"source": "steam"}).json()["games"]}
+    assert steam_keys() == {key}
+    assert world.client.post(f"/api/games/{key}/delete", json={"target": "all"}).status_code == 200
+    assert video.exists() and steam_keys() == set()
+
+    assert bulk_delete(world, {clip_id}).json()["deleted"] == 1
+
+    assert not video.exists()
+    world.restart()
+    assert steam_keys() == set()
+    assert migrate_legacy_games(lib, world.resolved.games_steam) == []
+
+
+def test_deleted_orphan_info_does_not_come_back(world):
+    """탐색기에서 영상만 지운 클립의 남은 정보를 지우면 앱을 다시 켜도 목록·남은 정보 목록에 돌아오지 않고, 게임 행은 남는다."""
+    world.seed()
+    [auto] = [c for c in world.client.post("/api/clip-cleanup/preview", json={}).json()["items"]]
+    (world.resolved.clips_root / auto["relPath"]).unlink()
+    orphans = lambda: [o["key"] for o in world.client.get("/api/clip-cleanup/orphans").json()["orphans"]]
+    assert orphans() == [f"vod:{auto['id']}"]
+
+    assert world.client.post("/api/clip-cleanup/orphans/delete", json={"keys": orphans()}).json()["deleted"] == 1
+
+    assert not (world.resolved.library_vod / f"{auto['id']}.json").exists()
+    world.restart()
+    assert orphans() == []
+    assert world.listed() == {world.key(1), world.key(2)}
