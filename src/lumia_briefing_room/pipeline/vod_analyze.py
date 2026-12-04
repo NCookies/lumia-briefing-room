@@ -32,6 +32,7 @@ from lumia_briefing_room.pipeline.clip_uid import new_clip_uid
 from lumia_briefing_room.pipeline.ffmpeg_errors import describe_clip_error, is_disk_full_error
 from lumia_briefing_room.pipeline.filters import apply_filter
 from lumia_briefing_room.pipeline.game_edit import carry_user_fields
+from lumia_briefing_room.pipeline.portrait_edit import is_locked, sync_clip_portraits
 from lumia_briefing_room.pipeline.game_store import GAME_JSON, is_certain, plans_to_save, vod_game_key
 from lumia_briefing_room.pipeline.label_migrate import load_metas, migrate_labels
 from lumia_briefing_room.pipeline.metadata import match_result_dict
@@ -475,7 +476,7 @@ def _make_clips(
     thumbs = staging / ".thumbs"
     games: list[dict] = []
     clip_ids: list[str] = []
-    pending_games: list[tuple[Path, dict]] = []
+    pending_games: list[tuple[Path, dict, list[str]]] = []
     new_folders: list[Path] = []
     full_ends: list[float] = []
     n = max(1, len(detections))
@@ -601,7 +602,7 @@ def _make_clips(
                 full=full.video, error=full.error, result=result, result_file=result_file, portraits=portrait_files,
                 save_mode=save_mode, cfg=cfg, portraits_source=portraits.source if portraits is not None else None,
             )
-            pending_games.append((folder, data))
+            pending_games.append((folder, data, list(saved_ids.values())))
             games.append({
                 "index": span.index, "gameKey": key, "startSec": span.start, "endSec": span.end,
                 "fullStartSec": full_start, "fullEndSec": full_end, "fullVideo": full.video is not None,
@@ -634,8 +635,11 @@ def _make_clips(
             )
     commit_staged_clips(staging, root, place.video_dir)
 
-    for folder, data in pending_games:
-        write_vod_game(folder, _keep_user_fields(folder, data))
+    for folder, data, game_clip_ids in pending_games:
+        kept = _keep_user_fields(folder, data)
+        write_vod_game(folder, kept)
+        if is_locked(kept):
+            sync_clip_portraits([root / f"{cid}.json" for cid in game_clip_ids], folder, kept)
     _remove_stale_games(games_root, vod, {g["gameKey"] for g in games})
 
     index.update(

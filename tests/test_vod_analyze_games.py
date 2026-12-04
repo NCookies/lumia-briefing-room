@@ -163,6 +163,31 @@ def test_rebuild_replaces_the_game_but_keeps_pinned_and_drops_stale_games(vod_fi
 
 
 @requires_ffmpeg
+def test_rebuild_keeps_portraits_the_user_fixed_on_the_game_and_its_new_clips(vod_file, tmp_path):
+    first, cfg = run(tmp_path, vod_file)
+    folder = games_of(cfg)[0]
+    data = read_game(folder)
+    data["portraits"] = {"me": "portrait_me_edit.jpg", "teammate1": None, "teammate2": None}
+    data["portraitsSource"], data["portraitsEditedAt"] = "manual", "t1"
+    (folder / "game.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    (folder / "portrait_me_edit.jpg").write_bytes(b"picked")
+
+    index = analyze_vod(vod_file, cfg, ffmpeg_path=FFMPEG_PATH, read_frame=read_frame, find_result=no_result, rebuild=True)
+
+    kept = read_game(folder)
+    assert kept["portraits"] == data["portraits"] and kept["portraitsSource"] == "manual"
+    clip_ids = index["games"][0]["clipIds"]
+    assert clip_ids
+    key = folder.name
+    library = resolve_paths(cfg.paths).library_vod
+    for cid in clip_ids:
+        meta = json.loads((library / f"{cid}.json").read_text(encoding="utf-8"))
+        assert meta["myCharacterPortraitPath"] == f".thumbs/{key}_portrait_me.jpg"
+        assert meta["teammatePortraitPaths"] == [None, None] and meta["portraitsEditedAt"] == "t1"
+    assert (library / ".thumbs" / f"{key}_portrait_me.jpg").read_bytes() == b"picked"
+
+
+@requires_ffmpeg
 def test_manual_mode_rebuild_keeps_clips_the_user_already_saved_and_marks_them_saved(vod_file, tmp_path):
     first, cfg = run(tmp_path, vod_file)
     cfg.clip.save_mode = "manual"

@@ -103,6 +103,15 @@ def _portraits_if_filled(frame: np.ndarray, profile: ResolutionProfile, *, textu
     return crops if check(crops) else None
 
 
+def select_screen_page(frame: np.ndarray, profile: ResolutionProfile) -> str | None:
+    """선택 화면에서 세 칸이 다 찬 프레임이면 그 페이지(`route_select`/`character_select`), 아니면 None(초상화 고치기의 장면 후보)."""
+    if not all(name in profile.rois for name in SELECT_SCREEN_ROIS) or not is_select_screen(frame, profile):
+        return None
+    if _portraits_if_filled(frame, profile, texture=True) is None:
+        return None
+    return PORTRAIT_SOURCE_ROUTE_SELECT if is_route_confirmed(frame, profile) else PORTRAIT_SOURCE_CHARACTER_SELECT
+
+
 def _find_on_select_screens(
     frames: Iterable[tuple[float, np.ndarray]], profile: ResolutionProfile
 ) -> PortraitCrops | None:

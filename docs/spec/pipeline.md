@@ -100,7 +100,7 @@ Player.log 폴링 ─ 경기 경계(GAME→LOBBY) ─▶ 녹화 세션 결정(�
 
 - `sessionDir` + `segmentStart/End` 가 있어야 원본을 다시 찾는다.
 - `thumbnailPath`·`imagePath`·초상화 경로는 **클립 정보 폴더(library) 기준 상대경로**(`pipeline/clip_assets.py` 가 메타 위치 기준으로 찾고, 옛 절대경로도 그 폴더의 `.thumbs` 에서 파일명으로 찾는다) → 폴더를 옮겨도 안 깨진다.
-- `myCharacter`/`teamCharacters` 는 캐릭터 OCR 폐기 후 항상 `null`/`[]`(옛 클립·전송 계약 호환용으로만 남김). 코발트는 초상화 경로가 비어 있다.
+- `myCharacter`/`teamCharacters` 는 캐릭터 OCR 폐기 후 항상 `null`/`[]`(옛 클립·전송 계약 호환용으로만 남김). 코발트는 초상화 경로가 비어 있다. `teammatePortraitPaths` 는 칸 자리대로라 한 칸이 비면 그 자리가 null 이다(풀영상에서 만든 클립·고친 초상화), 고친 초상화를 받은 클립에는 `portraitsEditedAt` 이 붙는다(§11).
 - `gameDay`/`dayNight` 와 `cobaltPhase` 는 모드별로 한쪽만 채워진다.
 - `deletedAt` 은 없다(앱 휴지통 폐지).
 - VOD 클립은 세션 필드 대신 VOD 필드를 쓴다 → [vod.md §3](vod.md). `source` 가 없으면 `steam`.
@@ -172,9 +172,11 @@ result.jpg / portrait_{me,teammate1,teammate2}.jpg   클립 쪽 썸네일 폴더
 - **스팀 녹화가 멈춘 게임 표시**(`pipeline/recording_stop.py`): 스팀은 녹화가 밀리면 세션을 오류로 끝내고 게임을 다시 켤 때까지 녹화하지 않아, 그 뒤 게임은 끝난 세션 기준으로 처리된다. 세션의 마지막 조각이 게임 첫 조각보다 앞이면 `before`(녹화 없음), 게임 끝 조각보다 3개 넘게 모자라면 `during`(일부만 녹화)으로 보고 `game.json` 의 `recordingStopped` 에 남긴다. `before` 는 `fullVideoError` 를 "스팀 녹화가 이 게임 전에 멈춰…"로 쓰고, 둘 다 `on_recording_stopped` 로 "스팀 녹화가 멈췄습니다" 알림을 올리며(풀영상 실패 알림 대신) ERROR 로그로 남긴다. 표시가 없는 옛 기록은 API(`stopped_of_record`)가 오류 문구(`세그먼트를 찾을 수 없다`)·풀영상 끝 조각으로 어림한다. 게임 목록 행은 `스팀 녹화 오류로 녹화 없음`/`일부만 녹화` 배지, 결과가 없으면 제목 `녹화 없음`.
 - **스팀이 녹화 중이면 복사 속도를 제한한다**(`pipeline/clip.py::copy_rate_for`, `video/throttle.py`): 녹화 폴더의 세션 폴더 중 하나라도 60초 안에 바뀌었으면 녹화 중으로 보고(`video/session.py::recording_in_progress` — `session.mpd` 의 `type="dynamic"` 은 스팀이 죽으면 남을 수 있어 안 본다) 풀영상·클립 컷이 세그먼트를 읽는 속도를 초당 32MB 로 묶고, 결과가 녹화와 **같은 물리 디스크**(`disk_identity.same_disk` — 드라이브 문자가 달라도 같은 HDD 파티션이면 같다)면 임시 폴더에 만든 뒤 같은 속도로 옮긴다. 제한 없이 몰아서 복사하면 스팀이 프레임을 버리다 2초 넘게 밀려 녹화 세션을 오류로 끝내고, 게임을 다시 켤 때까지 새로 녹화하지 않는다(스팀 `logs\streaming_log.txt` 의 `Ending game recording session due to error`). 검출(키프레임 디코딩)의 읽기는 아직 제한하지 않는다.
 - `clip.saveMode`: `auto`(기본, 후보 전부 클립으로 - 기존 방식) / `manual`(클립을 안 자름 - 풀영상 화면에서 후보를 골라 저장).
-- `game.json` 필드: `fullVideo{path,sizeBytes,durationSec,offsetSec,segmentStart/End,sourceIncomplete,audioStatus}`, `candidates[]`(시각은 풀영상 기준 초 - 후보 범위 `start/end`, 교전 `combatStart/End`, `certain`, 태그·pvp·지역·일차, `user{savedClipId}`), `userCandidates[]`(비어 있음), `markers[]{t,kind}`(kill/assist/death/teammate_death - 검출이 이미 읽는 값), 결과표·초상화 파일명, 초상화를 자른 화면 `portraitsSource`(`route_select`/`character_select`, [detection.md §9](detection.md) - 다시 분석이 초상화를 못 찾아 옛 그림을 남기면 옛 값도 남긴다). 풀영상 0초 = 세션 기준 `offsetSec`(첫 세그먼트 시작)라 후보 시각 = 세션 기준 시각 - `offsetSec`.
+- `game.json` 필드: `fullVideo{path,sizeBytes,durationSec,offsetSec,segmentStart/End,sourceIncomplete,audioStatus}`, `candidates[]`(시각은 풀영상 기준 초 - 후보 범위 `start/end`, 교전 `combatStart/End`, `certain`, 태그·pvp·지역·일차, `user{savedClipId}`), `userCandidates[]`(비어 있음), `markers[]{t,kind}`(kill/assist/death/teammate_death - 검출이 이미 읽는 값), 결과표·초상화 파일명, 초상화를 자른 화면 `portraitsSource`(`route_select`/`character_select`, [detection.md §9](detection.md) - 다시 분석이 초상화를 못 찾아 옛 그림을 남기면 옛 값도 남긴다. 사용자가 고쳤으면 `manual` + `portraitsEditedAt`). 풀영상 0초 = 세션 기준 `offsetSec`(첫 세그먼트 시작)라 후보 시각 = 세션 기준 시각 - `offsetSec`.
 - 스테이징(다시 분석·백필)으로 클립만 옮기는 경우에도 `games/` 는 스테이징을 거치지 않고 바로 쓴다(같은 경기키를 덮어쓴다).
 - 실측(2026-09-30, 스팀 녹화 24분 게임): 검출 + 풀영상 컷 + 클립 12개 전체 81초, 풀영상 4.02GB.
+
+- **고친 초상화**(`pipeline/portrait_edit.py`): 한 칸만 고쳐도 세 칸 모두 `portrait_<칸>_edit.jpg` 로 옮기고(고치지 않은 칸은 지금 그림을 복사, 비운 칸은 null) `portraitsSource="manual"`·`portraitsEditedAt` 으로 잠근다. 자동 판독은 `portrait_<칸>.jpg` 만 쓰므로 다시 분석(`full`·`candidates`)·영상 파일 다시 분석·풀영상 만들기가 그 파일을 새로 써도 고친 그림과 겹치지 않고, 게임 기록은 `carry_user_fields` 가 고친 이름을 잇는다. 잠근 게임은 `with_existing_portraits` 가 남은 `portrait_<칸>.jpg` 로 비운 칸을 되살리지 않고, 초상화 소급은 `--force` 여도 건너뛴다. 그 게임의 클립(`game_clip_paths`, 영상 파일 다시 분석이 새로 뽑은 클립 포함)은 `.thumbs/<경기키>_portrait_<칸>.jpg` 사본과 `myCharacterPortraitPath`·`teammatePortraitPaths`(두 칸 자리 그대로, 비운 칸 null)·`portraitsEditedAt` 을 받고, 고친 뒤 풀영상에서 보관한 클립은 게임 기록의 이름으로 복사하므로 같다. 함정: 풀영상에서 만든 클립의 팀원 경로를 빈 칸을 빼고 당겨 쓰면 둘째 팀원이 첫째 칸에 보인다 - 자리를 지킨다(`_assets_for_clip`).
 
 ### 이전 버전 게임 통합 (`pipeline/legacy_games.py`)
 
@@ -201,7 +203,9 @@ result.jpg / portrait_{me,teammate1,teammate2}.jpg   클립 쪽 썸네일 폴더
 | `GET /api/games/{key}` | `game.json` 전체(게임 폴더에 `portrait_<칸>.jpg` 가 남아 있는데 `game.json` 이 이름을 잃었으면 목록·상세 모두 그 이름을 채워 보여 준다) + `hasFullVideo`(+ 클립이 있는 후보마다 계산 값 `user.savedCategory`·**`user.archived`**(자동 보관이 아닌 카테고리에 있을 때만 true - `자동 보관` 의 클립은 파일은 있어도 어디에도 속하지 않은 것으로 본다, 옛 경로 모드는 클립이 있으면 true)·`user.savedMemo`) |
 | `GET /api/games/by-clip/{clipId}` | 클립을 만든 게임·후보 `{gameKey, candidateId, source, hasFullVideo}`(두 폴더의 `game.json` 에서 후보의 `user.savedClipId` 가 같은 것을 찾는다 — 클립 메타에는 게임 키가 없다). 이어진 게임이 없으면 404(앱 밖 영상·게임 기록이 지워진 클립) |
 | `GET /api/games/{key}/video` | 풀영상 스트리밍(Range 지원, `FileResponse`). 없으면 404 |
-| `GET /api/games/{key}/asset/{name}` | `result.jpg`, `portrait_{me,teammate1,teammate2}.jpg` 만 |
+| `GET /api/games/{key}/asset/{name}` | `result.jpg`, `portrait_{me,teammate1,teammate2}.jpg`, 고친 초상화 `portrait_<칸>_edit.jpg` 만 |
+| `GET /api/games/{key}/portrait-frames` · `GET …/portrait-frames/{칸}?t=` | 초상화 고치기의 장면 후보 `{frames:[{t, page: route_select\|character_select\|null}]}`(풀영상 앞부분을 읽어 몇 초 걸림, 코발트 400, 풀영상 없음 409)와 그 장면의 칸 그림(JPEG). 장면 그림은 최근 두 게임만 메모리에 두고(풀영상이 바뀌면 버림) 없으면 풀영상 그 시각에서 다시 자른다 |
+| `POST /api/games/{key}/portraits` | `{칸: {t} \| null}` - `{t}` 는 그 장면에서 다시 자르기(풀영상 없으면 409), `null` 은 비우기("이 캐릭터 아님", 풀영상 없어도 됨). 요약을 돌려준다. 아래 "고친 초상화" |
 | `PATCH /api/games/{key}` | `{pinned}`(자동 정리에서 제외) · `{title}`(사용자 제목, 60자 이하, 빈 값 = 제목 없음 → `null`) · `{matchResult}`(**게임 정보 고치기**: `placement` 1~99·`outcome`·`matchType`(`rank`/`normal`/`rumble_out`/`unknown`)·`tk`/`kills`/`assists` 0~999 중 보낸 것만, 빈 값 = `null`; 코발트는 `outcome` 이 승리/패배만). 검증 실패는 400 이고 아무것도 바꾸지 않는다. 응답은 요약(`title`·`matchResultSource` 포함) |
 | `PATCH /api/games/{key}/candidates/{id}` | 사용자 수정 → `candidates[].user`: `start`/`end`(영상 안, 1초 이상), `dismissed`, `label`(`combat`/`hunt`/null), `title`(클립 이름, 100자 이하, 빈 값 = 검출 이름으로 복귀; 이미 저장한 후보면 클립 json 의 title 도 바로 바꾼다 — 다시 자르지 않음). 자동 검출 값은 그대로 |
 | `POST /api/games/{key}/candidates` | 직접 추가한 구간(`userCandidates`, ID `<키>_uN`) |

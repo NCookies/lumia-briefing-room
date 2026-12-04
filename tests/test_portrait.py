@@ -359,3 +359,12 @@ def test_the_search_stops_once_the_match_has_loaded_after_route_select():
 
     assert find_portraits_in_frames(frames(), PROFILE) is not None
     assert max(pulled) < 30.0
+
+
+def test_select_screen_page_names_the_page_of_a_frame_with_three_filled_cards():
+    from lumia_briefing_room.detect.portrait import select_screen_page
+
+    assert select_screen_page(_route_select(SECOND_PICK), PROFILE) == PORTRAIT_SOURCE_ROUTE_SELECT
+    assert select_screen_page(_character_select(FIRST_PICK), PROFILE) == PORTRAIT_SOURCE_CHARACTER_SELECT
+    assert select_screen_page(_blank_frame(), PROFILE) is None
+    assert select_screen_page(_route_select_frame(), PROFILE) is None

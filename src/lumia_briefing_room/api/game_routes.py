@@ -44,6 +44,8 @@ from lumia_briefing_room.pipeline.game_store import FULL_VIDEO
 from lumia_briefing_room.pipeline.game_backfill import clip_metas, relabel_rumble_out
 from lumia_briefing_room.pipeline.game_edit import GameEditError, lock_result, normalize_title, sync_clip_results, validate_result_edit
 from lumia_briefing_room.pipeline.legacy_games import migrate_legacy_games
+from lumia_briefing_room.pipeline.portrait_edit import edit_name, is_locked
+from lumia_briefing_room.api.portrait_routes import register_portrait_routes
 from lumia_briefing_room.pipeline.legacy_vod_games import migrate_legacy_vod_games
 from lumia_briefing_room.pipeline.rebuild_full_video import RebuildError, can_rebuild, rebuild_full_video
 from lumia_briefing_room.pipeline.reanalyze_game import ReanalyzeError, reanalyze_game, reanalyze_mode
@@ -51,7 +53,8 @@ from lumia_briefing_room.steam_paths import resolve_recording_root
 
 log = logging.getLogger(__name__)
 
-_ASSETS = {"result.jpg", "portrait_me.jpg", "portrait_teammate1.jpg", "portrait_teammate2.jpg"}
+_PORTRAIT_SLOTS = ("me", "teammate1", "teammate2")
+_ASSETS = {"result.jpg"} | {f"portrait_{slot}.jpg" for slot in _PORTRAIT_SLOTS} | {edit_name(slot) for slot in _PORTRAIT_SLOTS}
 
 
 class GamePatch(BaseModel):
@@ -80,13 +83,11 @@ class BatchSave(BaseModel):
     category: str | None = None
 
 
-_PORTRAIT_SLOTS = ("me", "teammate1", "teammate2")
-
-
 def with_existing_portraits(game: dict, folder: Path) -> dict:
-    """`game.json` 이 이름을 잃었어도(다시 분석 등) 게임 폴더에 초상화 파일이 남아 있으면 그 이름을 쓴다."""
+    """`game.json` 이 이름을 잃었어도(다시 분석 등) 게임 폴더에 초상화 파일이 남아 있으면 그 이름을 쓴다.
+    사용자가 고친 게임은 그대로 둔다 - 비운 칸("이 캐릭터 아님")이 남은 자동 판독 파일로 되살아나면 안 된다."""
     portraits = dict(game.get("portraits") or {})
-    if game.get("gameMode") == "cobalt":
+    if game.get("gameMode") == "cobalt" or is_locked(game):
         return {**game, "portraits": portraits}
     for slot in _PORTRAIT_SLOTS:
         name = f"portrait_{slot}.jpg"
@@ -115,6 +116,8 @@ def _summary(game: dict, games_dir: Path, *, can_rebuild_full: bool = False) -> 
         "matchResultSource": game.get("matchResultSource"),
         "title": game.get("title"),
         "portraits": game.get("portraits") or {},
+        "portraitsSource": game.get("portraitsSource"),
+        "portraitsEditedAt": game.get("portraitsEditedAt"),
         "pinned": bool(game.get("pinned")),
         "sourceIncomplete": bool(game.get("sourceIncomplete")),
         "hasFullVideo": has_full_video(games_dir, game["gameKey"]),
@@ -732,6 +735,11 @@ def register_game_routes(
             "deletedFullVideo": deleted_full, "deletedClips": deleted_clips, "keptClips": len(kept_ids),
             "freedBytes": freed if deleted_full else 0,
         }
+
+    register_portrait_routes(
+        app, games_dir=games_dir, load_or_404=load_or_404, with_portraits=with_existing_portraits, clip_paths=game_clip_paths,
+        summary=lambda game: _summary(game, games_dir(game["gameKey"])), ffmpeg=_ffmpeg, hwaccel=lambda: current_config().vod.hwaccel,
+    )
 
     @app.post("/api/games/{key}/candidates/{candidate_id}/unsave")
     def unsave_candidate(key: str, candidate_id: str):

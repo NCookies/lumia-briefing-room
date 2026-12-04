@@ -10,6 +10,8 @@ import json
 from collections.abc import Iterable
 from pathlib import Path
 
+from lumia_briefing_room.pipeline.portrait_edit import carry_edited_portraits
+
 TITLE_MAX = 60
 MATCH_TYPES = ("rank", "normal", "rumble_out", "unknown")
 COBALT_OUTCOMES = ("승리", "패배")
@@ -80,13 +82,14 @@ def lock_result(game: dict, edit: dict) -> None:
 
 
 def carry_user_fields(old: dict, new: dict) -> None:
-    """다시 만든 게임 기록(`new`, 제자리에서 고친다)에 옛 기록의 사용자 상태(고정·제목·잠근 결과)를 잇는다."""
+    """다시 만든 게임 기록(`new`, 제자리에서 고친다)에 옛 기록의 사용자 상태(고정·제목·잠근 결과·고친 초상화)를 잇는다."""
     if old.get("pinned"):
         new["pinned"] = True
     if old.get("title"):
         new["title"] = old["title"]
     if old.get("matchResultSource") == "manual" and old.get("matchResult") is not None:
         new["matchResult"], new["matchResultSource"] = old["matchResult"], "manual"
+    carry_edited_portraits(old, new)
 
 
 def sync_clip_results(paths: Iterable[Path], edit: dict) -> None:

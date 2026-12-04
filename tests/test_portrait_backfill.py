@@ -124,3 +124,13 @@ def test_only_the_given_keys_and_games_without_full_video_are_reported(tmp_path)
 
     assert report.no_video == 1 and report.filled == 0
     assert notes == [KEY]
+
+
+def test_games_whose_portraits_the_user_fixed_are_never_recut(tmp_path):
+    games = tmp_path / "games"
+    make_game(games, portraitsSource="manual")
+
+    report = backfill_game_portraits(games, None, find=lambda video: crops(), force=True)
+
+    assert report.filled == 0 and report.skipped == 1
+    assert not needs_portraits({"portraitsSource": "manual"})

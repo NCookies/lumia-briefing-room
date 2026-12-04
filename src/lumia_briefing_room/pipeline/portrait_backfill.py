@@ -1,7 +1,8 @@
 """이미 저장된 게임의 초상화를 풀영상 앞부분(루트 선택 화면)에서 다시 자른다.
 
 옛 규칙(세 칸이 처음 다 차는 프레임)으로 저장된 게임은 캐릭터 선택 도중 픽을 바꾸면 첫 픽이 남아 있다. 루트 선택에서 자른
-게임(`portraitsSource="route_select"`)은 `force` 가 아니면 건너뛴다. 새로 못 찾으면 옛 초상화를 그대로 둔다.
+게임(`portraitsSource="route_select"`)은 `force` 가 아니면 건너뛰고, 사용자가 고친 게임(`manual`)은 `force` 여도 건너뛴다.
+새로 못 찾으면 옛 초상화를 그대로 둔다.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from lumia_briefing_room.pipeline.clip_assets import resolve_character_portrait
 from lumia_briefing_room.pipeline.game_backfill import clip_metas
 from lumia_briefing_room.pipeline.game_files import list_games, update_game
 from lumia_briefing_room.pipeline.game_store import FULL_VIDEO
+from lumia_briefing_room.pipeline.portrait_edit import is_locked
 from lumia_briefing_room.pipeline.portrait_scan import PORTRAIT_SLOTS, save_portrait_image
 
 log = logging.getLogger(__name__)
@@ -33,7 +35,7 @@ class PortraitBackfillReport:
 
 
 def needs_portraits(game: dict) -> bool:
-    return game.get("portraitsSource") != PORTRAIT_SOURCE_ROUTE_SELECT
+    return game.get("portraitsSource") != PORTRAIT_SOURCE_ROUTE_SELECT and not is_locked(game)
 
 
 def backfill_game_portraits(
@@ -57,7 +59,7 @@ def backfill_game_portraits(
         key = game["gameKey"]
         if wanted is not None and key not in wanted:
             continue
-        if game.get("gameMode") == "cobalt" or (not force and not needs_portraits(game)):
+        if game.get("gameMode") == "cobalt" or is_locked(game) or (not force and not needs_portraits(game)):
             report.skipped += 1
             continue
         folder = games_dir / key

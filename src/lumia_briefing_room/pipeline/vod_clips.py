@@ -77,7 +77,7 @@ def build_vod_metadata(
     result_image_path: str | None,
     audio_status: str = "full",
     my_character_portrait_path: str | None = None,
-    teammate_portrait_paths: list[str] | None = None,
+    teammate_portrait_paths: list[str | None] | None = None,
     match_result_source: str | None = None,
     clip_uid: str | None = None,
 ) -> dict:

@@ -28,6 +28,7 @@ from lumia_briefing_room.detect.types import FrameState, PortraitCrops
 from lumia_briefing_room.pipeline.filters import apply_filter
 from lumia_briefing_room.pipeline.game_candidates import MIN_LENGTH_SEC
 from lumia_briefing_room.pipeline.game_edit import carry_user_fields
+from lumia_briefing_room.pipeline.portrait_edit import is_locked
 from lumia_briefing_room.pipeline.game_files import GameNotFound, game_dir, has_full_video, load_game, update_game
 from lumia_briefing_room.pipeline.game_store import FULL_VIDEO, GAME_JSON, candidate_dict, markers_dict
 from lumia_briefing_room.pipeline.legacy_games import saved_clip_ids
@@ -126,13 +127,14 @@ def carry_over(old: dict, new: dict) -> None:
         not new.get("matchResult") or (new["matchResult"].get("placement") is None and new["matchResult"].get("outcome") is None)
     ):
         new["matchResult"] = old["matchResult"]
-    portraits = dict(new.get("portraits") or {})
-    if not any(portraits.values()):
-        new["portraitsSource"] = old.get("portraitsSource")
-    for slot in _PORTRAIT_SLOTS:
-        if not portraits.get(slot) and (old.get("portraits") or {}).get(slot):
-            portraits[slot] = old["portraits"][slot]
-    new["portraits"] = portraits
+    if not is_locked(new):
+        portraits = dict(new.get("portraits") or {})
+        if not any(portraits.values()):
+            new["portraitsSource"] = old.get("portraitsSource")
+        for slot in _PORTRAIT_SLOTS:
+            if not portraits.get(slot) and (old.get("portraits") or {}).get(slot):
+                portraits[slot] = old["portraits"][slot]
+        new["portraits"] = portraits
 
     def clamp(start: float, end: float) -> tuple[float, float] | None:
         start = max(0.0, start)

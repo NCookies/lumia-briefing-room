@@ -192,6 +192,18 @@ def test_a_manually_fixed_result_survives_reanalysis(tmp_path):
     assert game["matchResult"]["placement"] == 5 and game["matchResultSource"] == "manual"
 
 
+def test_portraits_the_user_fixed_survive_reanalysis(tmp_path):
+    edited = {"me": "portrait_me_edit.jpg", "teammate1": None, "teammate2": None}
+    games, library = seed(tmp_path, old_game(portraits=edited, portraitsSource="manual", portraitsEditedAt="t1"))
+    (games / KEY / "portrait_me_edit.jpg").write_bytes(b"picked")
+
+    run_full(tmp_path, games, library, fake_process(new_game()))
+
+    game = load_game(games, KEY)
+    assert game["portraits"] == edited and game["portraitsSource"] == "manual" and game["portraitsEditedAt"] == "t1"
+    assert (games / KEY / "portrait_me_edit.jpg").read_bytes() == b"picked"
+
+
 def test_a_user_title_survives_reanalysis(tmp_path):
     games, library = seed(tmp_path, old_game(title="내 제목"))
     run_full(tmp_path, games, library, fake_process(new_game()))

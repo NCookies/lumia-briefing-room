@@ -77,7 +77,7 @@ class ClipMetadata:
     match_end_utc: str | None = None
     clip_uid: str | None = None
     my_character_portrait_path: str | None = None
-    teammate_portrait_paths: list[str] = field(default_factory=list)
+    teammate_portrait_paths: list[str | None] = field(default_factory=list)
     match_result_source: str | None = None
 
 
@@ -119,7 +119,7 @@ def build_metadata(
     result_image_path: str | None = None,
     match_end_utc: datetime | None = None,
     my_character_portrait_path: str | None = None,
-    teammate_portrait_paths: list[str] | None = None,
+    teammate_portrait_paths: list[str | None] | None = None,
     match_result_source: str | None = None,
     clip_uid: str | None = None,
 ) -> ClipMetadata:

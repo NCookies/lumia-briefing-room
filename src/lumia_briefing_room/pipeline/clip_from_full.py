@@ -76,8 +76,9 @@ def _copy_asset(src: Path, dest: Path) -> bool:
     return True
 
 
-def _assets_for_clip(game: dict, game_folder: Path, thumbnails_root: Path, clips_root: Path) -> tuple[dict | None, str | None, list[str]]:
-    """게임 폴더의 결과·초상화 이미지를 클립이 읽는 위치(.thumbs)로 복사해 클립 상대 경로를 돌려준다."""
+def _assets_for_clip(game: dict, game_folder: Path, thumbnails_root: Path, clips_root: Path) -> tuple[dict | None, str | None, list[str | None]]:
+    """게임 폴더의 결과·초상화 이미지를 클립이 읽는 위치(.thumbs)로 복사해 클립 상대 경로를 돌려준다.
+    팀원은 칸 자리를 지킨다(한 칸만 비었으면 그 칸이 null) - 앞으로 당기면 둘째 팀원이 첫째 칸에 보인다."""
     key = game["gameKey"]
     result = game.get("matchResult")
     if isinstance(result, dict) and result.get("imagePath"):
@@ -92,12 +93,13 @@ def _assets_for_clip(game: dict, game_folder: Path, thumbnails_root: Path, clips
         name = portraits.get(slot)
         target = thumbnails_root / f"{key}_portrait_{slot}.jpg"
         paths[slot] = stored_asset_path(target, clips_root) if name and _copy_asset(game_folder / name, target) else None
-    return result, paths["me"], [p for p in (paths["teammate1"], paths["teammate2"]) if p]
+    mates = [paths["teammate1"], paths["teammate2"]]
+    return result, paths["me"], mates if any(mates) else []
 
 
 def _vod_clip_metadata(
     game: dict, cand: dict, *, start: float, end: float, offset: float, thumb_rel: str | None,
-    result: dict | None, me_portrait: str | None, mates: list[str],
+    result: dict | None, me_portrait: str | None, mates: list[str | None],
 ) -> dict:
     """영상 파일 게임에서 저장한 클립: 영상 클립과 같은 형식(vodId·원본 안 위치)이라 영상 클립 화면·API 가 그대로 읽는다.
     풀영상 0초 = 원본 영상 안 `vodStartSec` 라서 원본 안 위치 = `vodStartSec`(= offsetSec) + 풀영상 안 시각."""
