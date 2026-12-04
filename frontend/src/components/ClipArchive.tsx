@@ -202,29 +202,29 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
   }
 
   const card = (c: LibraryClip & { match?: SearchedClip['match'] }, inCategory: string | null) => (
-    <div key={c.relPath} className={`lb-row lb-in flex flex-col overflow-hidden rounded-md border bg-zinc-800/60 ${selected.has(c.relPath) ? 'border-sky-500' : 'border-zinc-700'}`}>
+    <div key={c.relPath} className={`lb-row lb-in flex flex-col overflow-hidden rounded-md border bg-zinc-900 transition-colors hover:bg-zinc-800 ${selected.has(c.relPath) ? 'border-sky-500' : 'border-zinc-700/70 hover:border-zinc-600'}`}>
       <div data-testid="clip-open" className="relative aspect-video cursor-pointer bg-zinc-900" onClick={() => (selectMode ? setSelected((s) => { const n = new Set(s); if (n.has(c.relPath)) n.delete(c.relPath); else n.add(c.relPath); return n }) : onClipChange(inCategory, c.id))}>
         <img src={thumbnailUrl(c.id)} alt="" className="h-full w-full object-cover" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
         {selectMode && <input type="checkbox" className="absolute left-2 top-2" aria-label={`${c.title} 선택`} checked={selected.has(c.relPath)} readOnly />}
-        {c.durationSec > 0 && <span className="absolute bottom-1 right-1 rounded-md bg-black/70 px-1.5 text-xs text-zinc-100">{formatDuration(c.durationSec)}</span>}
+        {c.durationSec > 0 && <span className="font-hud absolute bottom-0 right-0 bg-black/80 px-2 py-0.5 text-xs text-zinc-100">{formatDuration(c.durationSec)}</span>}
         {c.unknownVideo && <span className="absolute right-1 top-1 rounded-md bg-zinc-700/90 px-1.5 text-xs text-zinc-200">앱 밖 영상</span>}
       </div>
-      <div className="flex flex-col gap-1 px-2 py-2">
+      <div className="flex flex-col gap-1.5 px-3 py-2.5">
         {c.unknownVideo ? (
           <div className="truncate text-sm" title={c.title}>{c.title}</div>
         ) : (
           <>
             <div className="flex items-baseline justify-between gap-2">
               <span className="font-hud text-base font-semibold">{cardHeadline(c)}</span>
-              <span className="text-xs text-zinc-500">{formatWhen(c.matchStartUtc)}</span>
+              <span className="font-hud text-xs text-zinc-500">{formatWhen(c.matchStartUtc)}</span>
             </div>
             <PortraitRow clip={c} />
-            <div className="truncate text-xs text-zinc-400" title={c.title}>{c.title}</div>
+            <div className="truncate text-[13px] text-zinc-200" title={c.title}>{c.title}</div>
             {c.memo && <div className="truncate text-xs text-amber-300/80" title={c.memo}>📝 메모 있음</div>}
           </>
         )}
         {c.match && <div className="truncate text-xs text-amber-300/90" title={c.match.text}>🔍 {matchLabel(c.match)}</div>}
-        {c.sizeBytes ? <div className="text-xs text-zinc-600">{formatBytes(c.sizeBytes)}</div> : null}
+        {c.sizeBytes ? <div className="font-hud text-xs text-zinc-500">{formatBytes(c.sizeBytes)}</div> : null}
       </div>
     </div>
   )
@@ -263,9 +263,12 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
       />
     )}
     <div className={playing ? 'hidden' : 'flex flex-1 gap-5 px-6 pb-6 pt-5'} data-testid="clip-archive">
-      <aside className="flex w-56 shrink-0 flex-col gap-1">
-        <div className="flex items-center justify-between px-1 pb-1 text-xs text-zinc-400">
-          <span>카테고리</span>
+      <aside className="lb-ticks flex w-60 shrink-0 flex-col gap-1 self-start rounded-md border border-zinc-700/70 bg-zinc-950/60 p-2">
+        <div className="flex items-center justify-between px-1 pb-1.5 pt-0.5 text-xs text-zinc-400">
+          <span className="flex items-center gap-2 text-sm font-bold text-zinc-100">
+            <span aria-hidden className="h-[14px] w-[3px] bg-sky-500" />
+            카테고리
+          </span>
           <button type="button" className="rounded-md px-1.5 py-0.5 text-sky-300 transition hover:bg-zinc-700 disabled:opacity-40" disabled={!enabled} onClick={() => setCreating(true)}>
             + 새 카테고리
           </button>
@@ -274,7 +277,7 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
           <div
             key={c.name}
             className={`group flex items-center gap-2 rounded-md border px-2 py-1.5 ${
-              current === c.name && !searching ? 'border-sky-500 bg-zinc-800' : 'border-transparent transition hover:bg-zinc-800/70'
+              current === c.name && !searching ? 'lb-cat-on border-zinc-600 bg-zinc-800' : 'border-transparent transition hover:bg-zinc-800/70'
             } ${c.auto ? 'opacity-60' : ''}`}
           >
             <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => { search.setQuery(''); onCategoryChange(c.name); leaveSelectMode() }}>
@@ -283,7 +286,7 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm">{c.name}</span>
-                <span className="block text-xs text-zinc-500">{c.clipCount}개{c.auto ? ' · 자동' : ''}</span>
+                <span className="font-hud block text-xs text-zinc-500">{c.clipCount}개{c.auto ? ' · 자동' : ''}</span>
               </span>
             </button>
             {isUser(c) && (
