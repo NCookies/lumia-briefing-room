@@ -14,7 +14,7 @@ import webbrowser
 from collections.abc import Callable
 
 from lumia_briefing_room.analysis_notice import AnalysisAnnouncer, PendingGame, take_route
-from lumia_briefing_room import autostart, paths, procs, selftest, startup
+from lumia_briefing_room import app_identity, autostart, paths, procs, selftest, startup
 from lumia_briefing_room.cli import serve as serve_cli
 from lumia_briefing_room.cli.watch import build_parser, run
 from lumia_briefing_room.telemetry.sender import TelemetrySender
@@ -33,7 +33,7 @@ from lumia_briefing_room.pipeline.watch_failures import WatchFailureTracker
 from lumia_briefing_room.pipeline.disk_alert import check_and_notify
 from lumia_briefing_room.pipeline.notices import notices
 from lumia_briefing_room.tray import build_icon, hook_balloon_click
-from lumia_briefing_room.ui_window import UiWindowLauncher, allow_any_foreground
+from lumia_briefing_room.ui_window import UiWindowLauncher, allow_any_foreground, icon_file
 
 log = logging.getLogger("lumia_briefing_room.app")
 
@@ -450,6 +450,8 @@ def _run_app(args, instance: SingleInstance) -> None:
     if should_open_ui_on_start(cfg, open_ui=args.open_ui):
         threading.Thread(target=on_open, daemon=True).start()
 
+    if not paths.is_frozen():
+        app_identity.claim(icon=icon_file())
     icon = build_icon(
         on_open=on_open,
         on_toggle_watch=on_toggle_watch,

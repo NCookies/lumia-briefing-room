@@ -18,7 +18,7 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from lumia_briefing_room import paths, procs
+from lumia_briefing_room import app_identity, paths, procs
 from lumia_briefing_room.config import _default_local_appdata
 
 log = logging.getLogger("lumia_briefing_room.ui_window")
@@ -214,7 +214,7 @@ def _std_stream(name: str, fd: int, mode: str):
         return None
 
 
-def _icon_file() -> Path | None:
+def icon_file() -> Path | None:
     path = app_data_dir() / "app.ico"
     try:
         from lumia_briefing_room import icon
@@ -224,27 +224,6 @@ def _icon_file() -> Path | None:
         log.warning("창 아이콘을 만들지 못했다", exc_info=True)
         return path if path.exists() else None
     return path
-
-
-def taskbar_app_id(*, frozen: bool | None = None) -> str | None:
-    """소스로 띄운 창은 python.exe 라서 작업표시줄에 파이썬 아이콘이 뜬다 - 앱 ID 를 따로 줘야 창 아이콘이 쓰인다.
-
-    빌드본은 exe 에 아이콘이 들어 있고, ID 를 바꾸면 고정해 둔 바로가기와 따로 묶이므로 건드리지 않는다.
-    """
-    frozen = paths.is_frozen() if frozen is None else frozen
-    return None if frozen else "LumiaBriefingRoom.Dev"
-
-
-def _claim_taskbar_identity() -> None:
-    app_id = taskbar_app_id()
-    if app_id is None or sys.platform != "win32":
-        return
-    try:
-        import ctypes
-
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
-    except Exception:
-        log.warning("작업표시줄 앱 ID 를 정하지 못했다", exc_info=True)
 
 
 def _title() -> str:
@@ -304,7 +283,7 @@ def run_window(url: str) -> int:
         return EXIT_FAILED
 
     webview.settings["ALLOW_DOWNLOADS"] = True
-    _claim_taskbar_identity()
+    app_identity.claim()
     geometry = initial_geometry(load_window_state(), _virtual_screen())
     window = webview.create_window(
         _title(),
@@ -373,7 +352,7 @@ def run_window(url: str) -> int:
 
     window.events.loaded += on_loaded
     window.events.closing += on_closing
-    icon = _icon_file()
+    icon = icon_file()
     try:
         webview.start(
             listen,
