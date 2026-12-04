@@ -152,6 +152,7 @@ Player.log 폴링 ─ 경기 경계(GAME→LOBBY) ─▶ 녹화 세션 결정(�
 ## 10. 트레이 앱 (`cli/app.py`)
 
 - 트레이(메인 스레드) + 감시(데몬 스레드) + 열람 서버(첫 "열기" 때 기동, 이후 재사용)를 한 프로세스로.
+- **열람 서버 되살리기**(`cli/app.py::watch_server`, `serve.server_alive`): 한 번 뜬 서버를 15초마다, 그리고 "열기"(두 번째 실행·알림 클릭 포함)마다 확인해 스레드가 죽었거나 듣던 소켓이 닫혔으면(연결을 걸어 보지 않고 소켓 상태로 판단 — 바쁜 서버의 잠깐 거절로 멀쩡한 서버를 내리지 않게) **같은 앱·같은 포트로** 다시 띄운다(포트가 바뀌면 열린 탭이 못 돌아온다). 다시 띄우기가 실패하면(포트를 남이 잡음 등) 감시 주기는 더 시도하지 않고 다음 "열기" 때 다시 한다. **함정**: 윈도우 asyncio(`ProactorEventLoop`, uvicorn 의 기본)는 연결을 받다가(accept) `OSError` 가 한 번만 나도(예: 받기 전에 상대가 끊음 `WinError 64`) 듣던 소켓을 닫고 다시 받지 않는다(`BaseProactorEventLoop._start_serving`) — uvicorn 스레드와 트레이는 살아 있어 "프로세스는 떠 있는데 포트가 닫힌" 상태가 된다(`tests/test_server_watchdog.py` 가 이 모양을 그대로 재현). 이 오류는 `asyncio` 로거로만 나가는데 그 로거가 앱 로그에 안 붙어 있어 흔적이 없었다 → `logsetup.LOGGERS` 에 `asyncio` 를 더했다.
 - 트레이 "열기"는 **전용 창**(별도 창 프로세스, [ui.md §1](ui.md)), "브라우저에서 열기"는 기본 브라우저. 시작 시 자동 열기·`--open-ui`·두 번째 실행·업데이트 뒤 다시 열기도 같은 "열기"를 탄다.
 - 로그인 자동 시작(`autostart.py`, `HKCU\…\Run\LumiaBriefingRoom`): 빌드본이면 exe 경로, 소스면 `python -m lumia_briefing_room.cli.app`. 시작할 때마다 현재 명령으로 덮어쓴다.
 - 중복 실행 방지(`single_instance.py`, 뮤텍스): 두 번째 실행은 기존 앱의 UI 를 열고 종료. 개발 앱과 빌드본이 뮤텍스를 공유한다(동시 실행은 `LUMIA_PROFILE` 로 분리 — `run-parallel.bat`).

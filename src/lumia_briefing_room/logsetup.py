@@ -8,7 +8,7 @@ from lumia_briefing_room import paths
 from lumia_briefing_room.config import _default_local_appdata
 
 FORMAT = "%(asctime)s %(levelname)s %(message)s"
-LOGGERS = ("lumia_briefing_room", "uvicorn")
+LOGGERS = ("lumia_briefing_room", "uvicorn", "asyncio")
 
 
 def default_log_path() -> Path:

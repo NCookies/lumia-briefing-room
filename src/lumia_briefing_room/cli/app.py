@@ -105,24 +105,47 @@ def make_on_open(
     state: dict = {}
     start_lock = threading.Lock()
 
+    def build() -> object:
+        cfg = load_config(config_path)
+        app = serve_cli.build_app(cfg, config_path=config_path)
+        if on_recording_root_changed is not None:
+            app.state.on_recording_root_changed = on_recording_root_changed
+        if on_update_launched is not None:
+            app.state.on_update_launched = on_update_launched
+        if watch_failures is not None:
+            app.state.watch_failures = watch_failures
+        if paths.is_frozen():
+            app.state.update_launcher = deferred_installer.launcher
+        return app
+
+    def alive() -> bool:
+        return serve_cli.server_alive(state["server"], state["thread"])
+
+    def start() -> bool:
+        """처음이면 앱을 만들어, 죽었으면 같은 앱으로 같은 포트에 서버를 다시 띄운다(포트가 바뀌면 열린 탭이 못 돌아온다)."""
+        if "server" in state:
+            log.error("열람 서버가 연결을 받지 않는다 - 같은 포트(%d)로 다시 띄운다", port)
+            serve_cli.stop_server(state["server"], state["thread"])
+        else:
+            state["app"] = build()
+        server, thread = serve_cli.run_server_in_thread(state["app"], host=host, port=port)
+        started = serve_cli.wait_until_started(server)
+        state.update(server=server, thread=thread, gave_up=not started)
+        if not started:
+            log.error("열람 서버가 제한 시간 안에 뜨지 않았다(포트 %d)", port)
+        return started
+
     def ensure_server() -> None:
         with start_lock:
-            if "server" not in state:
-                cfg = load_config(config_path)
-                app = serve_cli.build_app(cfg, config_path=config_path)
-                if on_recording_root_changed is not None:
-                    app.state.on_recording_root_changed = on_recording_root_changed
-                if on_update_launched is not None:
-                    app.state.on_update_launched = on_update_launched
-                if watch_failures is not None:
-                    app.state.watch_failures = watch_failures
-                if paths.is_frozen():
-                    app.state.update_launcher = deferred_installer.launcher
-                server, thread = serve_cli.run_server_in_thread(app, host=host, port=port)
-                serve_cli.wait_until_started(server)
-                state["server"] = server
-                state["thread"] = thread
-                state["app"] = app
+            if "server" not in state or not alive():
+                start()
+
+    def revive_if_down() -> bool:
+        """서버 감시 주기마다 부른다. 떠 있던 서버가 죽었으면 다시 띄우고 True. 다시 띄우기가 실패했으면 사용자가 "열기" 를 누를 때까지 두지 않는다."""
+        with start_lock:
+            if "server" not in state or state.get("gave_up") or alive():
+                return False
+            return start()
 
     def client_hits() -> int:
         app = state.get("app")
@@ -140,10 +163,25 @@ def make_on_open(
         open_browser(access_url(port))
 
     on_open.ensure_server = ensure_server
+    on_open.revive_if_down = revive_if_down
+    on_open.current_server = lambda: state.get("server")
+    on_open.current_thread = lambda: state.get("thread")
     on_open.client_hits = client_hits
     on_open.in_browser = in_browser
     on_open.open_route = open_route
     return on_open
+
+
+SERVER_CHECK_SEC = 15.0
+
+
+def watch_server(on_open, stop: threading.Event, *, interval_sec: float = SERVER_CHECK_SEC) -> None:
+    """떠 있던 열람 서버가 연결을 못 받게 되면 다시 띄운다. 열려 있던 탭은 서버가 돌아오면 스스로 다시 붙는다."""
+    while not stop.wait(interval_sec):
+        try:
+            on_open.revive_if_down()
+        except Exception:
+            log.exception("열람 서버 상태를 확인하지 못했다")
 
 
 def open_after_update(on_open, *, wait_sec: float = 8.0, poll_sec: float = 0.5, sleep=time.sleep) -> None:
@@ -443,6 +481,7 @@ def _run_app(args, instance: SingleInstance) -> None:
     )
 
     instance.listen(on_open)
+    threading.Thread(target=watch_server, args=(on_open, threading.Event()), daemon=True, name="server-watch").start()
     notice = Updater(config_path=resolve_config_path(args.config)).just_updated()
     if notice or args.start_server:
         if should_open_ui_on_start(cfg, open_ui=args.open_ui):

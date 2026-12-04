@@ -72,6 +72,7 @@ def test_make_on_open_starts_server_once_and_opens_browser(monkeypatch):
     monkeypatch.setattr(
         "lumia_briefing_room.cli.app.serve_cli.wait_until_started", fake_wait_until_started
     )
+    monkeypatch.setattr("lumia_briefing_room.cli.app.serve_cli.server_alive", lambda *a, **k: True)
     monkeypatch.setattr("lumia_briefing_room.cli.app.load_config", lambda path: "the-cfg")
 
     on_open = make_on_open(host="127.0.0.1", port=8123, open_browser=opened.append)
@@ -90,6 +91,7 @@ def _stub_server(monkeypatch):
     )
     monkeypatch.setattr("lumia_briefing_room.cli.app.serve_cli.wait_until_started", lambda server, **kw: True)
     monkeypatch.setattr("lumia_briefing_room.cli.app.load_config", lambda path: "cfg")
+    monkeypatch.setattr("lumia_briefing_room.cli.app.serve_cli.server_alive", lambda *a, **k: True)
 
 
 def test_make_on_open_uses_the_window_when_given_and_in_browser_escapes_to_the_browser(monkeypatch):
@@ -304,6 +306,7 @@ def test_make_on_open_connects_the_watch_restart_to_the_server_app(monkeypatch):
     )
     monkeypatch.setattr("lumia_briefing_room.cli.app.serve_cli.wait_until_started", lambda server, **kw: True)
     monkeypatch.setattr("lumia_briefing_room.cli.app.load_config", lambda path: "cfg")
+    monkeypatch.setattr("lumia_briefing_room.cli.app.serve_cli.server_alive", lambda *a, **k: True)
     from lumia_briefing_room.cli.app import make_on_open
 
     restart = lambda: None  # noqa: E731

@@ -67,6 +67,21 @@ def run_server_in_thread(
     return server, thread
 
 
+def server_alive(server: uvicorn.Server, thread: threading.Thread) -> bool:
+    """스레드가 살아 있고 듣던 소켓이 열려 있는지. 윈도우 asyncio 는 accept 가 한 번 실패하면 듣던 소켓을 닫아
+    스레드는 살아 있는데 포트만 닫힌 상태가 된다(spec/pipeline.md §10).
+
+    연결을 걸어 보는 대신 소켓 상태를 본다 — 바쁜 서버가 잠깐 거절한 것을 죽은 것으로 잘못 보고 멀쩡한 서버를 내리면 안 된다."""
+    if not thread.is_alive():
+        return False
+    return all(sock.fileno() != -1 for listener in server.servers for sock in listener.sockets)
+
+
+def stop_server(server: uvicorn.Server, thread: threading.Thread, *, timeout: float = 5.0) -> None:
+    server.should_exit = True
+    thread.join(timeout=timeout)
+
+
 def open_ui(url: str) -> None:
     try:
         import webview

@@ -55,6 +55,7 @@ def test_make_on_open_hands_the_update_quit_hook_to_the_server_app(monkeypatch):
     )
     monkeypatch.setattr("lumia_briefing_room.cli.app.serve_cli.wait_until_started", lambda server, **kw: True)
     monkeypatch.setattr("lumia_briefing_room.cli.app.load_config", lambda path: "cfg")
+    monkeypatch.setattr("lumia_briefing_room.cli.app.serve_cli.server_alive", lambda *a, **k: True)
 
     hook = lambda: None  # noqa: E731
     cli_app.make_on_open(port=1, open_browser=lambda url: None, on_update_launched=hook)()
@@ -75,6 +76,7 @@ def _stub_server(monkeypatch):
     )
     monkeypatch.setattr("lumia_briefing_room.cli.app.serve_cli.wait_until_started", lambda server, **kw: True)
     monkeypatch.setattr("lumia_briefing_room.cli.app.load_config", lambda path: "cfg")
+    monkeypatch.setattr("lumia_briefing_room.cli.app.serve_cli.server_alive", lambda *a, **k: True)
     return started
 
 
