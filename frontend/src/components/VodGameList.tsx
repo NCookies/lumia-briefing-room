@@ -45,6 +45,7 @@ import { LoadingBar } from './LoadingBar'
 import { LoadPanel } from './LoadPanel'
 import { SearchBox } from './SearchBox'
 import { StorageUsageBar } from './StorageUsageBar'
+import { EmptyPanel } from './EmptyPanel'
 import { VideoFormatHelp } from './VideoFormatHelp'
 import { VodSection } from './VodSection'
 
@@ -418,20 +419,19 @@ export function VodGameList({
       {dueOnly && !searching && groups.length === 0 && <p className="text-sm text-zinc-500">삭제 예정인 게임이 없습니다.</p>}
 
       {empty && (
-        <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center text-zinc-400">
-          <p className="text-base text-zinc-300">분석할 영상 파일이 없습니다. 영상 파일이나 폴더를 추가해 주세요</p>
+        <EmptyPanel tag="NO SOURCE" title="분석할 영상 파일이 없습니다. 영상 파일이나 폴더를 추가해 주세요">
           <button
             type="button"
-            className="rounded-md border border-sky-500/60 px-4 py-1.5 text-sm text-sky-300 transition hover:bg-sky-500/20"
+            className="rounded-md border border-sky-500 bg-sky-500/15 px-5 py-2 text-sm font-semibold text-sky-100 transition hover:bg-sky-500/30"
             onClick={onAddVodSources}
           >
             영상 경로 추가
           </button>
-          <span className="flex items-center gap-1.5 text-xs text-zinc-500">
+          <span className="flex items-center gap-1.5 text-xs text-zinc-400">
             어떤 영상을 넣을 수 있나요?
             <VideoFormatHelp centered />
           </span>
-        </div>
+        </EmptyPanel>
       )}
 
       <div className="flex flex-col gap-3">

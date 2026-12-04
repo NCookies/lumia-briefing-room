@@ -1,3 +1,4 @@
+import { EmptyPanel } from './EmptyPanel'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { patchClip, splitClip, thumbnailUrl, trimClip } from '../api'
 import { cardHeadline, flattenGroups, formatWhen, searchResultLabel, sortedForCategory, sortedGroups } from '../clipArchive'
@@ -373,11 +374,13 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
         )}
 
         {categories && enabled && shown.length === 0 && (
-          <p className="py-12 text-center text-sm text-zinc-500">
-            {searching
-              ? '검색에 맞는 클립이 없습니다.'
-              : '이 카테고리에는 보관한 클립이 없습니다. 게임의 풀영상 화면에서 후보의 "보관"을 눌러 보관하세요.'}
-          </p>
+          searching ? (
+            <p className="py-12 text-center text-sm text-zinc-500">검색에 맞는 클립이 없습니다.</p>
+          ) : (
+            <EmptyPanel tag="EMPTY" title="이 카테고리에는 보관한 클립이 없습니다.">
+              <p className="max-w-md text-sm leading-relaxed text-zinc-400">게임의 풀영상 화면에서 후보의 "보관"을 눌러 보관하세요.</p>
+            </EmptyPanel>
+          )
         )}
 
         {searching ? (

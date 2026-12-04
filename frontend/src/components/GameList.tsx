@@ -26,6 +26,7 @@ import { DueOnlyToggle } from './DueOnlyToggle'
 import { GameDayHeader } from './GameDayHeader'
 import { GameRow } from './GameRow'
 import { GameViewer } from './GameViewer'
+import { EmptyPanel } from './EmptyPanel'
 import { LoadPanel } from './LoadPanel'
 import type { AnalysisPanelView } from '../analysisProgress'
 import { SearchBox } from './SearchBox'
@@ -222,12 +223,11 @@ export function GameList({
         </div>
       )}
       {games.length === 0 && !search.searching && !analysis && (
-        <div className="flex min-h-[50vh] flex-col items-center justify-center gap-2 px-4 text-center" data-testid="steam-empty">
-          <p className="text-base text-zinc-300">아직 처리한 게임이 없습니다</p>
-          <p className="max-w-md text-sm leading-relaxed text-zinc-500">
+        <EmptyPanel tag="STANDBY" title="아직 처리한 게임이 없습니다" testId="steam-empty">
+          <p className="max-w-md text-sm leading-relaxed text-zinc-400">
             게임을 한 판 마치면 전체 영상과 교전 후보가 여기에 쌓입니다. 이미 녹화해 둔 게임은 위쪽 "과거 녹화 분석"으로 가져올 수 있습니다.
           </p>
-        </div>
+        </EmptyPanel>
       )}
       {dayGroups.map((dayGroup) => (
         <section
