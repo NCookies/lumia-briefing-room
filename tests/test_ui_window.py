@@ -340,3 +340,8 @@ def test_icon_file_is_none_when_no_icon_can_be_made(tmp_path, monkeypatch):
     monkeypatch.setattr(icon, "save_ico", fail)
 
     assert ui_window._icon_file() is None
+
+
+def test_taskbar_app_id_is_set_only_when_running_from_source():
+    assert ui_window.taskbar_app_id(frozen=False) == "LumiaBriefingRoom.Dev"
+    assert ui_window.taskbar_app_id(frozen=True) is None
