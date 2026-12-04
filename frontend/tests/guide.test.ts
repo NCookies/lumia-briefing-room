@@ -62,7 +62,7 @@ test('쪼갠 뒤에는 백틱·중괄호가 글자로 남지 않고 칩은 모�
 })
 
 test('칩 용어는 실제 화면 버튼 이름이다', () => {
-  for (const name of ['보관', '보관됨', '다시 저장', '삭제', '클립 삭제', '구간 삭제', '메모', '고정', '자동 보관', '보관함']) {
+  for (const name of ['보관', '보관됨', '다시 저장', '삭제', '클립 삭제', '구간 삭제', '메모', '고정', '자동 보관', '보관함', '일괄 정리', '자동 보관 비우기']) {
     assert.ok(name in GUIDE_CHIPS, name)
   }
 })
@@ -113,4 +113,12 @@ test('판독이 틀렸을 때 게임 정보 수정과 초상화 고치기로 고
   assert.match(all, /초상화 고치기/)
   assert.match(all, /이 캐릭터 아님/)
   assert.match(all, /다시 분석해도 바뀌지 않/)
+})
+
+test('클립 탭은 일괄 정리로 한꺼번에 지우는 법과 보관한 클립·고정 게임이 어떻게 되는지 설명한다', () => {
+  const clips = GUIDE_TABS.find((t) => t.id === 'clips')!
+  const text = JSON.stringify(clips.blocks)
+  for (const phrase of ['`일괄 정리`', '`자동 보관 비우기`', '직접 체크했을 때만', '`고정`한 게임', '영상 없는 정보']) {
+    assert.ok(text.includes(phrase), phrase)
+  }
 })

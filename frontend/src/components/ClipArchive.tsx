@@ -16,6 +16,7 @@ import { DeleteConfirmDialog } from './DeleteConfirmDialog'
 import { copyResultMessage } from '../clipboardCopy'
 import { ExportDialog } from './ExportDialog'
 import { ClipViewer } from './ClipViewer'
+import { ClipCleanupDialog } from './ClipCleanupDialog'
 import { PortraitRow } from './PortraitRow'
 import { LoadPanel } from './LoadPanel'
 import { PromptDialog } from './PromptDialog'
@@ -66,6 +67,7 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
   const [renaming, setRenaming] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [moveAnchor, setMoveAnchor] = useState<DOMRect | null>(null)
+  const [cleaning, setCleaning] = useState(false)
   const current = category ?? categories?.[0]?.name ?? null
   const wanted = useRef({ category, onCategoryChange })
   wanted.current = { category, onCategoryChange }
@@ -320,6 +322,9 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
             <button type="button" className={`rounded-md border px-3 py-1 text-sm ${selectMode ? 'border-sky-500 bg-sky-500/20' : 'border-zinc-600/70 transition hover:bg-zinc-700'}`} onClick={() => (selectMode ? leaveSelectMode() : setSelectMode(true))}>
               선택
             </button>
+            <button type="button" className="rounded-md border border-zinc-600/70 px-3 py-1 text-sm transition hover:bg-zinc-700 disabled:opacity-40" disabled={!enabled} title="모든 카테고리에서 기간·카테고리·게임으로 골라 한꺼번에 지웁니다" onClick={() => setCleaning(true)}>
+              일괄 정리
+            </button>
             <button type="button" className="rounded-md border border-zinc-600/70 px-3 py-1 text-sm transition hover:bg-zinc-700 disabled:opacity-40" disabled={!current || !enabled} onClick={() => void run(() => revealEntry(current!))}>
               탐색기에서 열기
             </button>
@@ -450,6 +455,16 @@ export function ClipArchive({ active, category, onCategoryChange, clipId, onClip
       )}
       {deleteRequest && <DeleteConfirmDialog label={deleteRequest.label} deleteMode={deleteMode} onCancel={() => setDeleteRequest(null)} onConfirm={confirmDeletion} />}
       {exportTarget && <ExportDialog clip={exportTarget} onClose={() => setExportTarget(null)} />}
+      {cleaning && (
+        <ClipCleanupDialog
+          onClose={() => setCleaning(false)}
+          onChanged={reload}
+          confirmDelete={confirmDelete}
+          onConfirmDeleteChange={onConfirmDeleteChange}
+          deleteMode={deleteMode}
+          onDeleteModeChange={onDeleteModeChange}
+        />
+      )}
     </>
   )
 }
