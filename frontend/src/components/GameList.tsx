@@ -22,7 +22,9 @@ import { useConfirm } from '../confirmContext'
 import { reanalyzeConfirmMessage } from '../reanalyze'
 import { useGameJobs } from '../useGameJobs'
 import type { DeleteMode } from '../deleteConfirm'
+import { EMPTY_GAME_FILTER, filterActive, filterGames, kindCounts, type GameFilter } from '../gameFilter'
 import { DueOnlyToggle } from './DueOnlyToggle'
+import { GameFilterBar } from './GameFilterBar'
 import { GameDayHeader } from './GameDayHeader'
 import { GameRow } from './GameRow'
 import { GameViewer } from './GameViewer'
@@ -72,8 +74,13 @@ export function GameList({
   const [dueOnly, setDueOnly] = useState(false)
   const cleanup = useCleanupPreview(active)
   const storage = useStorageUsage(active, games)
-  const shown = useMemo(() => onlyDueGames(games ?? [], cleanup, dueOnly), [games, cleanup, dueOnly])
-  const dueCount = useMemo(() => onlyDueGames(games ?? [], cleanup, true).length, [games, cleanup])
+  const [gameFilter, setGameFilter] = useState<GameFilter>(EMPTY_GAME_FILTER)
+  const filtering = filterActive(gameFilter)
+  const filtered = useMemo(() => filterGames(games ?? [], gameFilter), [games, gameFilter])
+  const kinds = useMemo(() => kindCounts(games ?? []), [games])
+  const pinnedCount = useMemo(() => (games ?? []).filter((g) => g.pinned).length, [games])
+  const shown = useMemo(() => onlyDueGames(filtered, cleanup, dueOnly), [filtered, cleanup, dueOnly])
+  const dueCount = useMemo(() => onlyDueGames(filtered, cleanup, true).length, [filtered, cleanup])
   const dayGroups = useMemo(
     () => groupByDay(shown.map((g) => ({ ...g, matchStartUtc: g.matchStartUtc ?? '' }))),
     [shown],
@@ -177,7 +184,7 @@ export function GameList({
 
   return (
     <div className="mx-auto flex w-full max-w-[1760px] flex-1 flex-col gap-2 px-6 pb-6 pt-5">
-      <div className="lb-ticks mb-3 flex items-center gap-3 rounded-md border border-zinc-700/70 bg-zinc-950/60 px-3 py-2.5 text-base text-zinc-200">
+      <div className="lb-ticks mb-3 flex flex-wrap items-center gap-3 rounded-md border border-zinc-700/70 bg-zinc-950/60 px-3 py-2.5 text-base text-zinc-200">
         {games.length > 0 && (
           <>
             <button
@@ -199,6 +206,7 @@ export function GameList({
           </>
         )}
         <DueOnlyToggle checked={dueOnly} count={dueCount} onChange={setDueOnly} />
+        {games.length > 0 && <GameFilterBar filter={gameFilter} counts={kinds} pinnedCount={pinnedCount} onChange={setGameFilter} />}
         <button
           type="button"
           className="rounded-md border border-zinc-600/70 px-3 py-1.5 text-sm text-zinc-200 transition hover:bg-zinc-700"
@@ -207,14 +215,16 @@ export function GameList({
         >
           {backfillLabel}
         </button>
-        <span>{gameCountLabel({ loaded: true, total: games.length, shown: shown.length, dueOnly, searching: search.searching })}</span>
+        <span>{gameCountLabel({ loaded: true, total: games.length, shown: shown.length, dueOnly: dueOnly || filtering, searching: search.searching })}</span>
         <StorageUsageBar totals={storage} tabBytes={storage ? storage.steamBytes : fullBytes} />
         {!(storage && storage.autoCleanEnabled && storage.limitGb) && (
           <span className="text-sm text-zinc-400">풀영상 {formatBytes(fullBytes)}</span>
         )}
         <div className="ml-auto"><SearchBox value={search.query} onChange={search.setQuery} label="게임 검색" placeholder="게임·후보·클립·메모 검색" /></div>
       </div>
-      {dueOnly && shown.length === 0 && <p className="py-10 text-center text-sm text-zinc-500">삭제 예정인 게임이 없습니다.</p>}
+      {(dueOnly || filtering) && games.length > 0 && shown.length === 0 && (
+        <p className="py-10 text-center text-sm text-zinc-500">{dueOnly ? '삭제 예정인 게임이 없습니다.' : '필터에 맞는 게임이 없습니다.'}</p>
+      )}
       {games.length === 0 && search.searching && <p className="py-10 text-center text-sm text-zinc-500">검색에 맞는 게임이 없습니다.</p>}
       {games.length === 0 && !search.searching && analysis && (
         <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 px-4 text-center" data-testid="steam-analyzing">

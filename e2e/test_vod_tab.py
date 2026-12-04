@@ -105,3 +105,16 @@ def test_D07_delete_all_works_for_a_video_whose_index_was_lost(world, launch, pa
     expect(page.get_by_text(b, exact=True)).to_have_count(0)
     assert not (world.vod_games / f"vod_{b}_g01").exists()
     expect(page.locator(f'[data-game="vod_{a}_g01"]')).to_have_count(1)
+
+
+def test_D08_game_filter_chips_work_in_the_vod_tab_too(world, launch, page):
+    server, a, b = vod_world(world, launch)
+    page.goto(server.url + "/#/vod")
+    filters = page.get_by_role("group", name="게임 필터")
+    expect(filters.get_by_role("button", name="코발트")).to_be_disabled()
+    expect(page.locator(f'[data-game="vod_{a}_g01"]')).to_be_visible()
+    filters.get_by_role("button", name="랭크").click()
+    expect(page.locator(f'[data-game="vod_{a}_g01"]')).to_be_visible()
+    expect(page.get_by_text("방송A.mp4")).to_be_visible()
+    filters.get_by_role("button", name="랭크").click()
+    expect(page.get_by_text("게임 3개", exact=True)).to_be_visible()

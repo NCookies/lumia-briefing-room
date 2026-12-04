@@ -37,7 +37,9 @@ import { vodAnalyzeConfirmMessage, vodDoneNotice } from '../vodAnalyzeConfirm'
 import { analysisEnded, buildableGameCount, groupGamesByVod, vodDeleteAllMessage, vodGameTime, vodRemoveMessage, vodTotals, withGamesOnly } from '../vodGames'
 import { probeProgress, type Vod } from '../vodGrouping'
 import { DeleteConfirmDialog } from './DeleteConfirmDialog'
+import { EMPTY_GAME_FILTER, filterActive, filterGames, kindCounts, type GameFilter } from '../gameFilter'
 import { DueOnlyToggle } from './DueOnlyToggle'
+import { GameFilterBar } from './GameFilterBar'
 import { GameDayHeader } from './GameDayHeader'
 import { GameRow } from './GameRow'
 import { GameViewer } from './GameViewer'
@@ -91,8 +93,13 @@ export function VodGameList({
   const [dueOnly, setDueOnly] = useState(false)
   const cleanup = useCleanupPreview(active)
   const storage = useStorageUsage(active, games)
-  const shown = useMemo(() => onlyDueGames(games ?? [], cleanup, dueOnly), [games, cleanup, dueOnly])
-  const dueCount = useMemo(() => onlyDueGames(games ?? [], cleanup, true).length, [games, cleanup])
+  const [gameFilter, setGameFilter] = useState<GameFilter>(EMPTY_GAME_FILTER)
+  const filtering = filterActive(gameFilter)
+  const filtered = useMemo(() => filterGames(games ?? [], gameFilter), [games, gameFilter])
+  const kinds = useMemo(() => kindCounts(games ?? []), [games])
+  const pinnedCount = useMemo(() => (games ?? []).filter((g) => g.pinned).length, [games])
+  const shown = useMemo(() => onlyDueGames(filtered, cleanup, dueOnly), [filtered, cleanup, dueOnly])
+  const dueCount = useMemo(() => onlyDueGames(filtered, cleanup, true).length, [filtered, cleanup])
 
   const loadSeq = useRef(0)
   const queryRef = useRef('')
@@ -109,8 +116,8 @@ export function VodGameList({
   const groups = useMemo(() => {
     if (games === null) return []
     const all = groupGamesByVod(vods, shown)
-    return dueOnly || searching ? withGamesOnly(all) : all
-  }, [vods, games, shown, dueOnly, searching])
+    return dueOnly || filtering || searching ? withGamesOnly(all) : all
+  }, [vods, games, shown, dueOnly, filtering, searching])
   const dateGroups = useMemo(() => groupVodsByDate(groups, 'desc'), [groups])
   const days = useMemo(() => dateGroups.map((d) => d.day), [dateGroups])
   const fold = useDayFold('vod', days)
@@ -354,7 +361,7 @@ export function VodGameList({
   const allGames = games ?? []
   const total = vodTotals(allGames)
   const loading = listLoading({ vodsLoaded, gamesLoaded: games !== null, failed: error !== null })
-  const empty = !loading && games !== null && groups.length === 0 && !dueOnly && !searching
+  const empty = !loading && games !== null && groups.length === 0 && !dueOnly && !filtering && !searching
 
   return (
     <div className="mx-auto flex w-full max-w-[1760px] flex-1 flex-col gap-2 px-6 pb-6 pt-5">
@@ -380,6 +387,7 @@ export function VodGameList({
           </>
         )}
         <DueOnlyToggle checked={dueOnly} count={dueCount} onChange={setDueOnly} />
+        {total.games > 0 && <GameFilterBar filter={gameFilter} counts={kinds} pinnedCount={pinnedCount} onChange={setGameFilter} />}
         <button
           type="button"
           className="rounded-md border border-zinc-600/70 px-3 py-1.5 text-sm text-zinc-200 transition hover:bg-zinc-700 disabled:opacity-40"
@@ -389,7 +397,7 @@ export function VodGameList({
         >
           {refreshing ? '읽는 중…' : '새로고침'}
         </button>
-        <span>{gameCountLabel({ loaded: games !== null, total: total.games, shown: shown.length, dueOnly, searching })}</span>
+        <span>{gameCountLabel({ loaded: games !== null, total: total.games, shown: shown.length, dueOnly: dueOnly || filtering, searching })}</span>
         <StorageUsageBar totals={storage} tabBytes={storage ? storage.vodBytes : fullBytes} />
         {games !== null && !(storage && storage.autoCleanEnabled && storage.limitGb) && (
           <span className="text-sm text-zinc-400">풀영상 {formatBytes(fullBytes)}</span>
@@ -416,7 +424,9 @@ export function VodGameList({
       {notice && <p className="text-sm text-emerald-400">{notice}</p>}
 
       {searching && games !== null && groups.length === 0 && <p className="text-sm text-zinc-500">검색에 맞는 게임이 없습니다.</p>}
-      {dueOnly && !searching && groups.length === 0 && <p className="text-sm text-zinc-500">삭제 예정인 게임이 없습니다.</p>}
+      {(dueOnly || filtering) && !searching && groups.length === 0 && (
+        <p className="text-sm text-zinc-500">{dueOnly ? '삭제 예정인 게임이 없습니다.' : '필터에 맞는 게임이 없습니다.'}</p>
+      )}
 
       {empty && (
         <EmptyPanel tag="NO SOURCE" title="분석할 영상 파일이 없습니다. 영상 파일이나 폴더를 추가해 주세요">
