@@ -51,7 +51,7 @@ export function ShareLinksPanel() {
   return (
     <section className="flex flex-col gap-2" data-testid="share-links">
       <h3 className="text-sm font-medium text-zinc-200">내가 공유한 링크</h3>
-      <p className="text-xs text-zinc-500">클립 재생 화면의 `공유` 로 만든 링크입니다. 기간이 지나기 전에도 여기서 지울 수 있습니다.</p>
+      <p className="text-xs text-zinc-500">클립 재생 화면의 '공유' 로 만든 링크입니다. 기간이 지나기 전에도 여기서 지울 수 있습니다.</p>
       <button
         type="button"
         className="w-fit rounded-md bg-zinc-700 px-3 py-1.5 text-sm transition hover:bg-zinc-600 disabled:opacity-40"

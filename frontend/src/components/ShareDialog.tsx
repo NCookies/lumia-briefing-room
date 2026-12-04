@@ -138,7 +138,7 @@ export function ShareDialog({ clipId, durationSec, lifetimes, maxDurationSec, on
             <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-700" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
               <div className="h-full bg-sky-500 transition-[width]" style={{ width: `${percent}%` }} />
             </div>
-            <p className="text-xs text-zinc-500">창을 닫아도 올리기는 계속됩니다. 끝나면 이 클립의 버튼이 `링크 복사` 로 바뀝니다.</p>
+            <p className="text-xs text-zinc-500">창을 닫아도 올리기는 계속됩니다. 끝난 뒤 이 클립을 다시 열면 '링크 복사' 버튼이 보이고, 옵션 → 정보·진단의 '내가 공유한 링크'에도 나옵니다.</p>
             <div className="flex justify-end">
               <button type="button" className="rounded-md px-4 py-1.5 text-sm text-zinc-300 transition hover:bg-zinc-700" onClick={onClose}>
                 닫기
