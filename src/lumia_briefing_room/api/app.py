@@ -41,6 +41,7 @@ from lumia_briefing_room.api.app_info_routes import register_app_info_routes
 from lumia_briefing_room.api.telemetry_routes import register_telemetry_routes
 from lumia_briefing_room.api.update_routes import register_update_routes
 from lumia_briefing_room.api.library_routes import register_library_routes
+from lumia_briefing_room.api.share_routes import register_share_routes
 from lumia_briefing_room.api.storage_routes import register_storage_routes
 from lumia_briefing_room.api.vods import register_vod_routes
 from lumia_briefing_room.api.filters import ClipQuery, filter_clip_summaries, sort_clip_summaries
@@ -867,6 +868,7 @@ def create_app(cfg: Config, *, config_path: Path | None = None) -> FastAPI:
     register_category_routes(app, lock=lock, current_config=current_config)
     register_clip_cleanup_routes(app, lock=lock, current_config=current_config)
     register_telemetry_routes(app)
+    register_share_routes(app, current_config=current_config, locate=lambda clip_id: _locate(app, clip_id))
     register_app_info_routes(app)
     register_admin_routes(app, current_config=current_config)
     register_update_routes(app)

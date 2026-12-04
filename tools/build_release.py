@@ -186,6 +186,8 @@ def write_endpoint_file(root: Path, environ=None) -> Path | None:
         path.unlink(missing_ok=True)
         return None
     data = {"token": token, "url": url}
+    if (environ.get("LUMIA_SHARE_ENABLED") or "").strip() in ("1", "true"):
+        data["share"] = True
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data), encoding="utf-8")
     return path

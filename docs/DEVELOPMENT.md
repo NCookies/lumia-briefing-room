@@ -367,6 +367,7 @@ python tools/build_installer.py          # → dist\LumiaBriefingRoom-<버전>-s
 - **미리보기·삭제**: 옵션 "정보·진단" 탭의 "보낼 내용 미리보기"(전송이 꺼져 있어도 볼 수 있고 네트워크를 쓰지 않는다), "보낸 데이터 삭제 요청"(서버의 내 데이터를 지우고 전송을 끈다).
 - **개발 모드**(소스 실행)는 기본적으로 서버에 보내지 않는다. 시험할 때만 설정 `telemetry.allowDevSend` 를 켜면 `mode=dev` 로 보내 서버가 운영 데이터와 다른 곳에 둔다. 서버 주소·토큰은 설정(`telemetry.serverUrl`·`apiToken`)이나 환경변수 `LUMIA_RECEIVER_URL`·`LUMIA_RECEIVER_TOKEN` 으로 줄 수 있다.
 - **서버 주소와 토큰은 git 에 없다(코드에 기본 주소도 없다).** 저장소 루트에 `.env`(gitignore) 를 만들어 `LUMIA_RECEIVER_URL=https://…` 와 `LUMIA_RECEIVER_TOKEN=…`(값은 infra 저장소 `terraform.tfvars` 의 `receiver_api_token`)를 적거나 같은 이름의 환경변수를 주고 `build.bat` 을 돌리면 번들에 들어간다(`data/telemetry_endpoint.json`, 빌드 뒤 자동 삭제, gitignore). 이미 있는 환경변수가 `.env` 보다 우선한다. 둘 중 하나라도 없이 빌드하면 "서버 전송이 꺼진 빌드"라고 경고하고 전송 기능은 동작하지 않는다. `--selftest` 가 httpx·인증서·개인정보 안내 파일·토큰 유무를 점검한다.
+- **클립 공유**([spec/deploy.md §11](spec/deploy.md)): 앱 스위치가 켜져야 서버에 묻는다 — 소스 실행은 환경변수 `LUMIA_SHARE_ENABLED=1`(+ 위 서버 주소·토큰), 배포본은 빌드 때 같은 환경변수(GitHub 변수 `LUMIA_SHARE_ENABLED`)를 주면 번들 `telemetry_endpoint.json` 에 `"share": true` 가 들어간다. 서버가 `SHARE_*` 로 켜져 있어야 `공유` 버튼이 보인다. 개발 모드에서 공유하면 `mode=dev` 로 기록된다(같은 버킷·같은 쿼터).
 - **서버에 쌓인 라벨 가져오기** (분류기 튜닝용): 서버 관리자 토큰을 환경변수로 주고 실행한다.
 
 ```bash

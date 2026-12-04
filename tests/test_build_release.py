@@ -244,6 +244,16 @@ def test_endpoint_file_is_written_from_the_token_environment_variable(tmp_path: 
     assert json.loads(written.read_text(encoding="utf-8")) == {"token": "tok-1", "url": "https://x.example"}
 
 
+def test_endpoint_file_carries_the_share_switch_only_when_asked(tmp_path: Path):
+    import json
+
+    root = _fake_tree(tmp_path)
+    env = {"LUMIA_RECEIVER_TOKEN": "t", "LUMIA_RECEIVER_URL": "https://x.example"}
+    assert "share" not in json.loads(build_release.write_endpoint_file(root, environ=env).read_text(encoding="utf-8"))
+    written = build_release.write_endpoint_file(root, environ={**env, "LUMIA_SHARE_ENABLED": "1"})
+    assert json.loads(written.read_text(encoding="utf-8"))["share"] is True
+
+
 def test_endpoint_file_needs_both_the_url_and_the_token(tmp_path: Path):
     root = _fake_tree(tmp_path)
     assert build_release.write_endpoint_file(root, environ={"LUMIA_RECEIVER_TOKEN": "tok"}) is None

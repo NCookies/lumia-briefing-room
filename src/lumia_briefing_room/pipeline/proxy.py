@@ -71,14 +71,21 @@ def encoder_plan(available: set[str]) -> list[str]:
     return [name for name in PREFERRED_ENCODERS if name in available]
 
 
-def build_proxy_command(ffmpeg: Path, src: Path, out: Path, *, encoder: str, height: int, crf: int) -> list[str]:
+def build_proxy_command(
+    ffmpeg: Path, src: Path, out: Path, *, encoder: str, height: int, crf: int, bitrate_kbps: int | None = None
+) -> list[str]:
+    """`bitrate_kbps` 를 주면(공유용) 인코더와 무관하게 그 비트레이트로 만든다."""
     cmd = [
         str(ffmpeg), "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1", "-y",
         "-i", str(src), "-map", "0:v:0", "-map", "0:a:0?",
         "-vf", f"scale=-2:min({height}\\,ih),format=yuv420p",
         "-c:v", encoder,
     ]
-    if encoder == "libx264":
+    if bitrate_kbps:
+        cmd += ["-b:v", f"{bitrate_kbps}k"]
+        if encoder == "libx264":
+            cmd += ["-preset", "veryfast", "-maxrate", f"{bitrate_kbps * 3 // 2}k", "-bufsize", f"{bitrate_kbps * 2}k"]
+    elif encoder == "libx264":
         cmd += ["-preset", "veryfast", "-crf", str(crf)]
     else:
         cmd += ["-b:v", f"{proxy_bitrate_kbps(height)}k"]
@@ -120,6 +127,7 @@ def create_proxy(
     crf: int,
     duration_sec: float,
     on_progress: Callable[[float], None] | None = None,
+    bitrate_kbps: int | None = None,
 ) -> str:
     """가능한 인코더를 차례로 시도해 프록시를 만들고, 쓴 인코더 이름을 돌려준다."""
     plan = encoder_plan(list_encoders(ffmpeg))
@@ -131,7 +139,7 @@ def create_proxy(
     try:
         for encoder in plan:
             tmp.unlink(missing_ok=True)
-            cmd = build_proxy_command(ffmpeg, src, tmp, encoder=encoder, height=height, crf=crf)
+            cmd = build_proxy_command(ffmpeg, src, tmp, encoder=encoder, height=height, crf=crf, bitrate_kbps=bitrate_kbps)
             started = time.monotonic()
             try:
                 _run_encode(cmd, duration_sec, on_progress)
@@ -140,7 +148,8 @@ def create_proxy(
                 errors.append(f"{encoder}: {exc}")
                 continue
             os.replace(tmp, out)
-            record_proxy(encoder, time.monotonic() - started)
+            if not bitrate_kbps:
+                record_proxy(encoder, time.monotonic() - started)
             return encoder
         raise ProxyError("; ".join(errors))
     finally:

@@ -68,6 +68,7 @@ jobs:
         env:
           LUMIA_RECEIVER_URL: ${{ secrets.LUMIA_RECEIVER_URL }}
           LUMIA_RECEIVER_TOKEN: ${{ secrets.LUMIA_RECEIVER_TOKEN }}
+          LUMIA_SHARE_ENABLED: ${{ vars.LUMIA_SHARE_ENABLED }}
         run: python tools/build_release.py --skip-zip
 
       - name: Inno Setup 준비

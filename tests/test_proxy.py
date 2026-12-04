@@ -55,6 +55,29 @@ def test_command_for_x264_uses_crf():
     assert "-b:v" not in cmd
 
 
+@pytest.mark.parametrize("encoder", ["h264_mf", "libx264"])
+def test_fixed_bitrate_overrides_crf_and_scaled_bitrate_for_sharing(encoder):
+    cmd = proxy.build_proxy_command(
+        Path("ffmpeg"), Path("in.mp4"), Path("out.mp4"), encoder=encoder, height=1080, crf=23, bitrate_kbps=6000
+    )
+    assert cmd[cmd.index("-b:v") + 1] == "6000k"
+    assert "-crf" not in cmd
+    assert "+faststart" in cmd and cmd[cmd.index("-c:a") + 1] == "aac"
+    if encoder == "libx264":
+        assert cmd[cmd.index("-maxrate") + 1] == "9000k"
+
+
+def test_fixed_bitrate_encode_is_not_recorded_as_playback_proxy(tmp_path: Path, monkeypatch):
+    recorded = []
+    monkeypatch.setattr(proxy, "_run_encode", lambda cmd, d, p: Path(cmd[-1]).write_bytes(b"ok"))
+    monkeypatch.setattr(proxy, "list_encoders", lambda ffmpeg: {"libx264"})
+    monkeypatch.setattr(proxy, "record_proxy", lambda *a: recorded.append(a))
+    src = tmp_path / "a.mp4"
+    src.write_bytes(b"s")
+    proxy.create_proxy(Path("ffmpeg"), src, tmp_path / "s.mp4", height=1080, crf=23, duration_sec=5, bitrate_kbps=6000)
+    assert recorded == []
+
+
 def test_is_fresh_requires_existing_nonempty_and_not_older_than_source(tmp_path: Path):
     source = tmp_path / "a.mp4"
     source.write_bytes(b"src")
