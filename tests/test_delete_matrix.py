@@ -261,8 +261,15 @@ def test_bulk_cleanup_removes_chosen_clips_and_they_never_come_back(world, state
     assert world.client.get("/api/clip-cleanup/orphans").json()["orphans"] == []
 
 
-def test_bulk_cleanup_of_a_deleted_steam_games_last_clip_does_not_revive_the_game(world):
-    """스팀 클립만 남은 옛 게임(plan §2-9): 게임을 지우고 남긴 보관 클립을 일괄 정리로 지우면 게임 기록(.games)이 생겨도 앱을 다시 켤 때 게임이 되살아나지 않는다."""
+CLIP_TAB_DELETES = {
+    "클립 탭 삭제": lambda w, clip_id, video: w.client.post("/api/library/delete", json={"items": [f"보관함/{video.name}"]}),
+    "클립 탭 일괄 정리": lambda w, clip_id, video: bulk_delete(w, {clip_id}),
+}
+
+
+@pytest.mark.parametrize("path", CLIP_TAB_DELETES)
+def test_clip_tab_delete_of_a_deleted_steam_games_last_clip_does_not_revive_the_game(world, path):
+    """스팀 클립만 남은 옛 게임: 게임을 지우고 남긴 보관 클립을 클립 탭에서 지우면 게임 기록(.games)이 생겨도 앱을 다시 켤 때 게임이 되살아나지 않는다."""
     from lumia_briefing_room.pipeline.legacy_games import migrate_legacy_games
 
     lib = world.resolved.library_steam
@@ -281,7 +288,7 @@ def test_bulk_cleanup_of_a_deleted_steam_games_last_clip_does_not_revive_the_gam
     assert world.client.post(f"/api/games/{key}/delete", json={"target": "all"}).status_code == 200
     assert video.exists() and steam_keys() == set()
 
-    assert bulk_delete(world, {clip_id}).json()["deleted"] == 1
+    assert CLIP_TAB_DELETES[path](world, clip_id, video).status_code == 200
 
     assert not video.exists()
     world.restart()
