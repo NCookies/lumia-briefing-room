@@ -188,3 +188,35 @@ def test_V10_speed_and_frame_step_keys_and_the_speed_is_remembered(go, page, sho
     page.reload()
     page.wait_for_function("() => document.querySelector('video') && document.querySelector('video').duration > 0", timeout=15000)
     assert playback_rate(page) == 1.5
+
+
+def set_time(page, t: float):
+    page.evaluate("(t) => { document.querySelector('video').currentTime = t }", t)
+
+
+def test_V11_play_candidates_only_skips_the_gaps_and_the_deleted(go, page, shot):
+    open_game(page, go)
+    page.wait_for_function("() => document.querySelector('video') && document.querySelector('video').duration > 0", timeout=15000)
+    page.keyboard.press("Space")
+    candidates = page.get_by_test_id("viewer-candidates")
+    candidates.get_by_text("20260930_002400_02").click()
+    page.keyboard.press("Delete")
+    expect(candidates).to_contain_text("후보 2개")
+    toggle = page.get_by_role("button", name="후보만 이어 보기")
+    set_time(page, 0.5)
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-pressed", "true")
+    assert 2.9 < video_state(page)["t"] < 3.5
+    shot("candidates_only")
+    set_time(page, 8.5)
+    page.keyboard.press("Space")
+    page.wait_for_function("() => document.querySelector('video').currentTime >= 16.95", timeout=3000)
+    set_time(page, 22.0)
+    page.wait_for_function("() => document.querySelector('video').paused", timeout=4000)
+    assert 22.9 < video_state(page)["t"] < 23.5
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+    set_time(page, 8.5)
+    page.keyboard.press("Space")
+    page.wait_for_timeout(1500)
+    assert video_state(page)["t"] < 11

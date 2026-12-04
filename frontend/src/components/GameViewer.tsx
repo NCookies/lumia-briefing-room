@@ -17,6 +17,7 @@ import { moveClipsToCategory } from '../categoriesApi'
 import { EMPTY_HISTORY, pushEdit, redoStep, remapId, undoStep, type Edit } from '../editHistory'
 import { applyMark, candidateAtTime, newRangeAround, rangeModified, zoomBy, zoomView, type View } from '../playerBar'
 import { formatSpeed, frameStepTarget, loadSpeed, saveSpeed, stepSpeed } from '../playbackSpeed'
+import { tourSpans, tourStep } from '../candidateTour'
 import { loadVolume, saveVolume, stepVolume, type VolumeState } from '../volume'
 import { isLegacyWithoutVideo } from '../legacyGame'
 import { currentBrowserName, fullVideoFailureDetail, isPlaybackFailure, needsProxy } from '../playback'
@@ -93,6 +94,7 @@ export function GameViewer({
   const [speed, setSpeed] = useState(loadSpeed)
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef(0)
+  const [tourOn, setTourOn] = useState(false)
   const [showDismissed, setShowDismissed] = useState(false)
   const ask = useConfirm()
   const [memoOpenId, setMemoOpenId] = useState<string | null>(null)
@@ -147,6 +149,11 @@ export function GameViewer({
   const view: View = zoomWindow ?? [0, duration]
   const currentId = candidateAtTime(cands, time, duration)?.id ?? null
 
+  const spans = useMemo(
+    () => tourSpans(cands, duration, (c) => overrides[c.id] ?? effectiveRange(c, duration)),
+    [cands, duration, overrides],
+  )
+
   const seek = (t: number) => {
     const clamped = Math.max(0, Math.min(duration, t))
     if (video.current) video.current.currentTime = clamped
@@ -163,6 +170,14 @@ export function GameViewer({
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [playing])
+
+  useEffect(() => {
+    const v = video.current
+    if (!tourOn || !playing || !active || !v) return
+    const step = tourStep(spans, time)
+    if (step.kind === 'seek') v.currentTime = step.to
+    else if (step.kind === 'stop') v.pause()
+  }, [tourOn, playing, active, spans, time])
 
   useEffect(() => {
     const v = video.current
@@ -221,6 +236,16 @@ export function GameViewer({
     if (!v) return
     v.pause()
     seek(frameStepTarget(v.currentTime, duration, direction))
+  }
+
+  const jumpIntoTour = () => {
+    const step = tourStep(spans, video.current?.currentTime ?? time, { wrap: true })
+    if (step.kind === 'seek') seek(step.to)
+  }
+
+  const toggleTour = () => {
+    if (!tourOn) jumpIntoTour()
+    setTourOn(!tourOn)
   }
 
   const togglePlay = () => {
@@ -624,7 +649,10 @@ export function GameViewer({
               src={gameVideoUrl(gameKey)}
               preload="metadata"
               onClick={togglePlay}
-              onPlay={() => setPlaying(true)}
+              onPlay={() => {
+                setPlaying(true)
+                if (tourOn) jumpIntoTour()
+              }}
               onPlaying={() => setVideoError(false)}
               onPause={() => setPlaying(false)}
               onEnded={() => setPlaying(false)}
@@ -700,7 +728,20 @@ export function GameViewer({
             <ViewerScroll duration={duration} view={view} onPan={setZoomWindow} />
 
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 pt-3">
-              <span />
+              <span className="flex items-center">
+                <button
+                  type="button"
+                  disabled={spans.length === 0}
+                  aria-pressed={tourOn}
+                  className={`inline-flex h-8 items-center rounded-md border px-3 text-sm transition active:scale-95 disabled:opacity-40 ${
+                    tourOn ? 'border-sky-400/80 bg-sky-500/20 text-sky-200' : 'border-zinc-600/70 bg-zinc-800/60 text-zinc-200 hover:bg-zinc-700 hover:text-white'
+                  }`}
+                  title="켜면 후보 구간만 차례로 재생하고 사이는 건너뜁니다(삭제한 후보 제외)"
+                  onClick={toggleTour}
+                >
+                  후보만 이어 보기
+                </button>
+              </span>
               <div className="flex items-center gap-1 rounded-lg border border-zinc-700/60 bg-zinc-800/60 px-1.5 py-1 text-white">
                 <button type="button" className={CTRL} title="단축키 표 보기·닫기 (?)" aria-pressed={helpOpen} onClick={() => setHelpOpen((open) => !open)}>
                   <KeyboardIcon /> 단축키
