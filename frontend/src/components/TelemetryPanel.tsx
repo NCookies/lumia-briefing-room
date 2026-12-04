@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useConfirm } from '../confirmContext'
-import { formatSentAt, pendingText, sendStateText, type TelemetryStatus } from '../telemetry'
+import { authRejectedText, formatSentAt, pendingText, sendStateText, type TelemetryStatus } from '../telemetry'
 import { deleteSentData, getTelemetryStatus } from '../telemetryApi'
 import { PrivacyLink } from './PrivacyLink'
 import { TelemetryPreviewDialog } from './TelemetryPreviewDialog'
@@ -51,12 +51,19 @@ export function TelemetryPanel({ refreshKey, onChanged }: { refreshKey: unknown;
     if (status) void navigator.clipboard?.writeText(status.installId).catch(() => {})
   }
 
+  const rejected = status ? authRejectedText(status) : null
+
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-sm font-medium text-zinc-200">보낸 데이터</h3>
       {status ? (
         <>
           <p className="text-sm text-zinc-300">{sendStateText(status)}</p>
+          {rejected && (
+            <p className="text-sm text-amber-300" data-testid="telemetry-auth-rejected">
+              {rejected}
+            </p>
+          )}
           <ul className="space-y-0.5 text-xs text-zinc-500">
             <li>
               라벨: 마지막 전송 {formatSentAt(status.lastLabelsSentAt)} · {pendingText(status.pendingLabels, '라벨')}

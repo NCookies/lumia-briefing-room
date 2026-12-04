@@ -228,6 +228,10 @@ def make_watch_controller(
 def start_telemetry(config_path, *, sender=None):
     """동의한 라벨·오류 로그를 하루 한 번 서버로 보내는 스레드. 동의가 꺼져 있으면 네트워크를 쓰지 않는다. (plan-deploy.md D10)"""
     sender = sender or TelemetrySender(config_path=config_path)
+    try:
+        sender.restore_notice()
+    except Exception:
+        log.info("전송 거부 알림을 되살리지 못했다", exc_info=True)
     stop = threading.Event()
     thread = threading.Thread(target=sender.run_forever, args=(stop,), daemon=True, name="telemetry")
     thread.start()

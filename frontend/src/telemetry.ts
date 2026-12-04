@@ -12,6 +12,7 @@ export interface TelemetryStatus {
   lastLogsSentAt: number | null
   lastDiagnosticReceipt: string | null
   lastDiagnosticAt: number | null
+  authRejectedAt: number | null
 }
 
 export interface TelemetryPreview {
@@ -25,6 +26,12 @@ export function sendStateText(status: TelemetryStatus): string {
   if (!status.endpointConfigured) return '이 빌드에는 서버 연결 정보가 없어 보내지 않습니다.'
   if (!status.canSendInThisMode) return '개발 모드에서는 보내지 않습니다.'
   return '켜져 있습니다. 하루에 한 번 묶어서 보냅니다.'
+}
+
+/** 서버가 연결 정보(토큰)를 거부한 뒤로는 업데이트 전까지 아무것도 가지 않는다. 다음 전송이 성공하면 서버가 상태를 지운다. */
+export function authRejectedText(status: TelemetryStatus): string | null {
+  if (status.authRejectedAt === null) return null
+  return `서버 연결 정보가 바뀌었습니다. 업데이트해 주세요. ${formatSentAt(status.authRejectedAt)}부터 서버가 받지 않아 보내지 못하고 있습니다.`
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')

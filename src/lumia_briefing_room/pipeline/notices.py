@@ -21,8 +21,10 @@ class NoticeCenter:
     def set_notifier(self, notifier: Notifier | None) -> None:
         self._notifier = notifier
 
-    def post(self, kind: str, message: str, *, title: str = "루미아 브리핑룸") -> None:
-        """같은 종류에 같은 내용이면 다시 알리지 않는다. 내용이 바뀌면(남은 공간 등) 새로 알린다."""
+    def post(self, kind: str, message: str, *, title: str = "루미아 브리핑룸", quiet: bool = False) -> None:
+        """같은 종류에 같은 내용이면 다시 알리지 않는다. 내용이 바뀌면(남은 공간 등) 새로 알린다.
+
+        `quiet` 면 화면 배너에만 올리고 트레이 알림은 띄우지 않는다(이미 알린 상태를 앱을 다시 켠 뒤 되살릴 때)."""
         with self._lock:
             current = self._notices.get(kind)
             if current is not None and current["message"] == message:
@@ -34,7 +36,7 @@ class NoticeCenter:
                 "at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             }
             notifier = self._notifier
-        if notifier is not None:
+        if notifier is not None and not quiet:
             try:
                 notifier(title, message)
             except Exception:

@@ -77,6 +77,7 @@
 | `endpoint.py`·`state.py` | 서버 주소·토큰(설정 → 환경변수 → 번들), 진행 상태 |
 
 - 종류별 하루 1회 묶음(각 200개). 실패하면 15분부터 2배씩 최대 6시간 백오프(Retry-After 가 길면 따름). **413·422 는 재시도해도 같아 그 묶음을 버리고**, 401·5xx·타임아웃은 미룬다. 앱은 절대 멈추지 않는다. 동의가 꺼져 있으면 네트워크 0회.
+- **서버가 토큰을 거부(401)하면 알린다**: 정기 전송·진단 보내기·삭제 요청 어느 것이든 401 을 받으면 `telemetry_state.json` 의 `authRejectedAt` 에 시각을 적고 "서버 연결 정보가 바뀌었습니다. 업데이트해 주세요" 알림(`telemetry_auth_rejected`, 트레이 + 노란 배너)을 **상태가 바뀔 때 한 번만** 올린다 — 401 은 토큰·주소가 바뀐 빌드라 업데이트 전까지 계속 거부되는데, 백오프로 조용히 미루기만 해서 사용자는 안 보내지는 줄 몰랐다. 다시 401 이어도 알리지 않고, 다음 전송이 성공(2xx)하면 상태와 배너를 지운다. 403·5xx·연결 실패는 이 안내를 띄우지 않는다. 앱을 다시 켰을 때 아직 거부 상태면 배너만 되살린다(트레이 알림 없음, `restore_notice`). `GET /api/telemetry/status` 의 `authRejectedAt` 으로 옵션 "보낸 데이터" 에도 같은 안내가 보인다.
 - 라벨: `userLabel` 있는 클립만, **전송 때만** `pvp→combat`, `pve→other`(로컬 값·보관소·평가 도구는 그대로). 클립 키는 설치 ID 를 소금으로 한 해시(`matchKey`·`clipKey`, 32자 hex) — 경로·시각 원문은 안 나간다. 내용 지문이 바뀔 때만 다시 보내 서버가 덮어쓴다. VOD 라벨도 보낸다(`source`, 스트리머·파일은 안 보냄). `labeledAt` 은 라벨 값이 바뀔 때만 기록. `pvpSignalValues` 는 아직 수집하지 않는다.
 - 보내지 않는 메타 필드(`contract/app-metadata-fields.json` 의 `excluded`): `title`, `sessionDir`, 각종 UTC 시각·세그먼트 번호·`videoOffsetSec`, 경로들, `pinned`, `teamCharacters`, `matchResult`(닉네임·팀원 포함). 앱 테스트가 메타데이터의 **모든 필드**를 sent/변환/excluded 로 분류했는지 대조한다.
 - 개발 모드는 기본 전송 안 함, `telemetry.allowDevSend` 일 때만 `mode=dev`(서버가 따로 저장).

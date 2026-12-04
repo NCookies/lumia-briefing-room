@@ -24,7 +24,7 @@ def default_state_path() -> Path:
 def _fresh() -> dict:
     return {
         kind: {"lastSuccess": None, "nextAttempt": 0.0, "failures": 0, "lastReceipt": None} for kind in KINDS
-    } | {"digests": {}}
+    } | {"digests": {}, "authRejectedAt": None}
 
 
 class TelemetryState:
@@ -43,6 +43,8 @@ class TelemetryState:
                     state[kind].update(stored[kind])
             if isinstance(stored.get("digests"), dict):
                 state["digests"] = {str(k): str(v) for k, v in stored["digests"].items()}
+            if isinstance(stored.get("authRejectedAt"), (int, float)):
+                state["authRejectedAt"] = float(stored["authRejectedAt"])
         return state
 
     def _save(self, state: dict) -> None:
@@ -73,6 +75,29 @@ class TelemetryState:
             state = self._load()
             state["digests"].update(digests)
             self._save(state)
+
+    def auth_rejected_at(self) -> float | None:
+        with _LOCK:
+            return self._load()["authRejectedAt"]
+
+    def mark_auth_rejected(self, at: float) -> bool:
+        """서버가 토큰을 거부(401)했다고 적는다. 이미 적혀 있었으면 False(알림을 다시 띄우지 않는다)."""
+        with _LOCK:
+            state = self._load()
+            if state["authRejectedAt"] is not None:
+                return False
+            state["authRejectedAt"] = at
+            self._save(state)
+            return True
+
+    def clear_auth_rejected(self) -> bool:
+        with _LOCK:
+            state = self._load()
+            if state["authRejectedAt"] is None:
+                return False
+            state["authRejectedAt"] = None
+            self._save(state)
+            return True
 
     def reset(self) -> None:
         with _LOCK:

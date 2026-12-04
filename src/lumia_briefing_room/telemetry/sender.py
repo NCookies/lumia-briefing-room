@@ -22,6 +22,7 @@ from pathlib import Path
 from lumia_briefing_room import __version__, paths
 from lumia_briefing_room.appmode import resolve_mode
 from lumia_briefing_room.config import Config, load_config, resolve_config_path, save_config
+from lumia_briefing_room.pipeline.notices import NoticeCenter, notices as app_notices
 from lumia_briefing_room.telemetry.client import Endpoint, ReceiverClient, SendResult
 from lumia_briefing_room.telemetry.collect import collect_labels
 from lumia_briefing_room.telemetry.endpoint import load_endpoint
@@ -42,6 +43,11 @@ BACKOFF_MAX = 6 * 3600.0
 PREVIEW_LIMIT = 100
 DIAG_ENTRIES = 100
 RECEIPT_PATTERN = re.compile(r"^R-\d{8}-[A-Z2-9]{6}$")
+AUTH_REJECTED = "telemetry_auth_rejected"
+AUTH_REJECTED_TITLE = "서버로 보내지 못하고 있습니다"
+AUTH_REJECTED_MESSAGE = (
+    "서버 연결 정보가 바뀌었습니다. 업데이트해 주세요. 그때까지 라벨·오류 로그·진단 정보가 서버로 가지 않습니다."
+)
 _CONFIG_LOCK = threading.RLock()
 
 
@@ -86,6 +92,7 @@ class TelemetrySender:
         frozen: bool | None = None,
         collect_env: Callable[[Config], dict] | None = None,
         usernames: list[str] | None = None,
+        notices: NoticeCenter | None = None,
     ):
         self.config_path = config_path
         self.state = TelemetryState(state_path or default_state_path())
@@ -96,6 +103,7 @@ class TelemetrySender:
         self.frozen = paths.is_frozen() if frozen is None else frozen
         self._collect_env = collect_env or collect_environment
         self.usernames = _default_usernames() if usernames is None else usernames
+        self.notices = app_notices if notices is None else notices
 
     # ── 공통 ─────────────────────────────────────────────────────────
 
@@ -121,6 +129,22 @@ class TelemetrySender:
     def _pending_labels(self, cfg: Config, install_id: str) -> list[tuple[str, dict, str]]:
         sent = self.state.digests()
         return [item for item in collect_labels(cfg, install_id) if sent.get(item[0]) != item[2]]
+
+    def _observe(self, result: SendResult) -> SendResult:
+        """401 은 토큰·주소가 바뀌어 업데이트 전에는 계속 거부된다는 뜻이라 사용자에게 알린다. 상태가 바뀔 때만 알리고, 보내기에 성공하면 거둔다."""
+        if result.status == 401:
+            if self.state.mark_auth_rejected(self.clock()):
+                log.warning("서버가 연결 정보를 거부했다(HTTP 401) - 업데이트가 필요하다")
+                self.notices.post(AUTH_REJECTED, AUTH_REJECTED_MESSAGE, title=AUTH_REJECTED_TITLE)
+        elif result.outcome == "ok" and self.state.clear_auth_rejected():
+            log.info("서버가 다시 전송을 받는다")
+            self.notices.clear(AUTH_REJECTED)
+        return result
+
+    def restore_notice(self) -> None:
+        """앱을 다시 켰을 때 아직 거부 상태면 배너만 되살린다(트레이 알림은 처음 한 번만)."""
+        if self.state.auth_rejected_at() is not None:
+            self.notices.post(AUTH_REJECTED, AUTH_REJECTED_MESSAGE, title=AUTH_REJECTED_TITLE, quiet=True)
 
     def _fail(self, kind: str, now: float, result: SendResult) -> dict:
         failures = self.state.kind(kind)["failures"] + 1
@@ -185,7 +209,7 @@ class TelemetrySender:
         for batch in _chunks(pending, LABEL_BATCH):
             payload = {"installId": install_id, "appVersion": __version__, "schemaVersion": SCHEMA_VERSION,
                        "mode": mode, "labels": [label for _, label, _ in batch]}
-            result = client().post("/v1/labels", payload)
+            result = self._observe(client().post("/v1/labels", payload))
             if result.outcome == "retry":
                 return self._fail("labels", now, result) | {"count": sent}
             if result.outcome == "drop":
@@ -209,7 +233,7 @@ class TelemetrySender:
         for chunk in _chunks(entries, LOG_BATCH):
             payload = {"installId": install_id, "schemaVersion": SCHEMA_VERSION, "mode": mode, "env": env,
                        "entries": self._scrubbed_entries(cfg, chunk)}
-            result = client().post("/v1/logs", payload)
+            result = self._observe(client().post("/v1/logs", payload))
             if result.outcome == "retry":
                 return self._fail("logs", now, result) | {"count": sent}
             if result.outcome == "drop":
@@ -273,6 +297,7 @@ class TelemetrySender:
             "lastLogsSentAt": self.state.kind("logs")["lastSuccess"],
             "lastDiagnosticReceipt": self.state.kind("diagnostics")["lastReceipt"],
             "lastDiagnosticAt": self.state.kind("diagnostics")["lastSuccess"],
+            "authRejectedAt": self.state.auth_rejected_at(),
         }
 
     # ── 진단 정보(사용자가 버튼으로 보내는 1회성 전송, plan-deploy D14) ──────────
@@ -316,7 +341,7 @@ class TelemetrySender:
         bundle = self.diagnostic_bundle()
         client = self._client_factory(endpoint)
         try:
-            result = client.post("/v1/diagnostics", bundle)
+            result = self._observe(client.post("/v1/diagnostics", bundle))
         finally:
             try:
                 client.close()
@@ -341,7 +366,7 @@ class TelemetrySender:
         install_id = ensure_install_id(self.config_path)
         client = self._client_factory(endpoint)
         try:
-            result = client.delete_install(install_id)
+            result = self._observe(client.delete_install(install_id))
         finally:
             try:
                 client.close()

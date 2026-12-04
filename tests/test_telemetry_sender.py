@@ -8,6 +8,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from lumia_briefing_room.config import Config, PathsConfig, dataclass_from_camel_dict, load_config, resolve_paths, save_config
+from lumia_briefing_room.pipeline.notices import NoticeCenter
 from lumia_briefing_room.telemetry.client import ReceiverClient
 from lumia_briefing_room.telemetry.outbox import Outbox
 from lumia_briefing_room.telemetry.sender import DAY, TelemetrySender
@@ -92,7 +93,7 @@ class Env:
             return {"receiptId": "R-20260925-K7M3QX", "saved": len(json.loads(request.content)["entries"])}
         return {"saved": 1}
 
-    def sender(self, *, frozen=True):
+    def sender(self, *, frozen=True, notices=None):
         def factory(endpoint):
             self.factory_calls += 1
             return ReceiverClient(endpoint, transport=httpx.MockTransport(self._handler))
@@ -101,7 +102,7 @@ class Env:
             config_path=self.config_path, state_path=self.tmp / "state.json", outbox=self.outbox, recent=self.recent,
             client_factory=factory, clock=self.clock, frozen=frozen,
             collect_env=lambda cfg: {"appVersion": "0.1.1", "os": "Windows 11", "resolution": "2560x1440"},
-            usernames=["tester"],
+            usernames=["tester"], notices=notices or NoticeCenter(),
         )
 
     def bodies(self, path):

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  authRejectedText,
   formatSentAt,
   parseInlineBold,
   parsePrivacy,
@@ -22,6 +23,7 @@ const base: TelemetryStatus = {
   pendingLogs: 0,
   lastLabelsSentAt: null,
   lastLogsSentAt: null,
+  authRejectedAt: null,
 }
 
 test('state text says nothing is sent when both toggles are off', () => {
@@ -39,6 +41,15 @@ test('state text says once a day when sending is on', () => {
 
 test('off wins over missing endpoint so the user is never told a disabled feature is broken', () => {
   assert.match(sendStateText({ ...base, sendLabels: false, endpointConfigured: false }), /꺼져 있습니다/)
+})
+
+test('a server rejection (401) asks for an update, and is silent otherwise', () => {
+  assert.equal(authRejectedText(base), null)
+  const at = new Date(2026, 11, 4, 21, 7).getTime() / 1000
+  const text = authRejectedText({ ...base, authRejectedAt: at })
+  assert.match(text ?? '', /서버 연결 정보가 바뀌었습니다/)
+  assert.match(text ?? '', /업데이트해 주세요/)
+  assert.match(text ?? '', /2026-12-04 21:07/)
 })
 
 test('sent-at is a friendly local time or "not yet"', () => {

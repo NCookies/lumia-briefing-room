@@ -7,6 +7,10 @@ class FakeSender:
     def __init__(self):
         self.started = threading.Event()
         self.stop = None
+        self.restored = False
+
+    def restore_notice(self):
+        self.restored = True
 
     def run_forever(self, stop):
         self.stop = stop
@@ -32,3 +36,9 @@ def test_start_telemetry_builds_a_sender_for_the_given_config_when_none_is_injec
     thread, _ = cli_app.start_telemetry(tmp_path / "config.json")
     thread.join(2)
     assert seen["config_path"] == tmp_path / "config.json"
+
+
+def test_start_telemetry_restores_a_pending_server_rejection_notice_before_sending(tmp_path):
+    sender = FakeSender()
+    cli_app.start_telemetry(tmp_path / "config.json", sender=sender)
+    assert sender.restored
