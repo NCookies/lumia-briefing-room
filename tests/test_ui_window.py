@@ -299,3 +299,44 @@ def test_child_flags_hide_console_and_keep_normal_priority(platform, expected):
     assert bool(flags) is expected
     if expected:
         assert flags & 0x08000000 and flags & 0x00000020
+
+
+def test_icon_file_replaces_a_stale_icon(tmp_path, monkeypatch):
+    from lumia_briefing_room import icon
+
+    monkeypatch.setattr(ui_window, "app_data_dir", lambda: tmp_path)
+    stale = tmp_path / "app.ico"
+    stale.write_bytes(b"old icon")
+
+    path = ui_window._icon_file()
+
+    assert path == stale
+    assert stale.read_bytes() == icon.save_ico(tmp_path / "fresh.ico").read_bytes()
+
+
+def test_icon_file_keeps_the_existing_icon_when_it_cannot_be_rewritten(tmp_path, monkeypatch):
+    from lumia_briefing_room import icon
+
+    monkeypatch.setattr(ui_window, "app_data_dir", lambda: tmp_path)
+    existing = tmp_path / "app.ico"
+    existing.write_bytes(b"old icon")
+
+    def fail(path):
+        raise OSError("locked")
+
+    monkeypatch.setattr(icon, "save_ico", fail)
+
+    assert ui_window._icon_file() == existing
+
+
+def test_icon_file_is_none_when_no_icon_can_be_made(tmp_path, monkeypatch):
+    from lumia_briefing_room import icon
+
+    monkeypatch.setattr(ui_window, "app_data_dir", lambda: tmp_path)
+
+    def fail(path):
+        raise OSError("locked")
+
+    monkeypatch.setattr(icon, "save_ico", fail)
+
+    assert ui_window._icon_file() is None

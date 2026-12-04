@@ -9,7 +9,7 @@
   - **창은 하나**: 떠 있으면 `show` 로 최소화를 풀고 앞으로 부른다(트레이·두 번째 실행이 `AllowSetForegroundWindow` 로 허락). 첫 화면 주소로 부르면 보던 화면을 그대로 두고, 다른 화면/origin 을 부를 때만 이동(`should_navigate`).
   - **폴백**: `ui.shell=browser` 면 늘 기본 브라우저. 창 프로세스가 `ready` 전에 0 이 아닌 코드로 끝나거나(pywebview 불러오기 실패, WebView2 런타임 없음 — 없으면 pywebview 가 조용히 IE(MSHTML)로 넘어가므로 `winforms.is_chromium` 을 먼저 본다) 45초 안에 `ready` 가 없으면 끝내고 브라우저로 열며, 그 실행 동안은 계속 브라우저. 트레이 "브라우저에서 열기" 는 설정과 무관하게 브라우저.
   - **수명**: 창을 닫으면 창 프로세스만 끝나고 트레이·서버는 그대로. 앱 종료 때 `quit` → 5초 뒤 강제 종료(업데이트 설치기가 파일을 바꾸기 전에 창이 없어야 한다). 트레이가 죽으면 표준 입력이 닫혀 창도 닫히고, 작업 개체도 남은 창을 죽인다. 창은 보통 우선순위(앱의 `lowPriority` 를 물려받지 않음).
-  - **저장**: WebView2 사용자 데이터는 `%LOCALAPPDATA%\LumiaBriefingRoom\webview`(비공개 모드 아님 — localStorage 유지), 창 크기·위치·최대화는 같은 폴더의 `window.json`(화면 밖이면 위치만 버림). 브라우저와 저장소가 따로라 브라우저에서 쓰던 볼륨·접은 날짜는 창에서 한 번 비어 있다. 아이콘은 `icon.py` 를 `app.ico` 로 저장해 쓴다. 로그는 `logs\ui-window.log`.
+  - **저장**: WebView2 사용자 데이터는 `%LOCALAPPDATA%\LumiaBriefingRoom\webview`(비공개 모드 아님 — localStorage 유지), 창 크기·위치·최대화는 같은 폴더의 `window.json`(화면 밖이면 위치만 버림). 브라우저와 저장소가 따로라 브라우저에서 쓰던 볼륨·접은 날짜는 창에서 한 번 비어 있다. 아이콘은 창을 띄울 때마다 `icon.py` 를 `app.ico` 로 다시 저장해 쓴다(있는 파일을 그대로 쓰면 아이콘을 바꿔도 옛 그림이 남는다). 로그는 `logs\ui-window.log`.
   - WebView2 는 `*.localhost` 를 루프백으로 풀어 주소가 브라우저와 같다(2026-12-04 실측, 런타임 158). HEVC `canPlayType` 도 Edge 와 같다(이 PC "probably") — 판별·H.264 프록시 폴백은 그대로 동작한다.
   - pywebview 기본값과 다르게 맞춘 것: 다운로드 허용(진단 zip 의 `<a download>` — 기본은 막힘, 저장 위치 창이 뜬다), 페이지 전체화면(`requestFullscreen`, `F`)이 창 안이 아니라 화면 전체를 채우게 `ContainsFullScreenElementChanged` 를 창 전체화면에 연결. 브라우저 단축키(F5·Ctrl+P·Alt+←)는 pywebview 기본대로 꺼 둔다 — `Ctrl+S`(보관) 등 앱 단축키가 브라우저 동작과 겹치지 않는다. 외부 링크(`target=_blank`)는 기본 브라우저로 열린다.
   - 창 배경색(`BACKGROUND`, 페이지가 그려지기 전)은 `#000000` — 시작 화면 그라데이션의 맨 위 색이라 첫 화면이 번쩍이지 않는다.

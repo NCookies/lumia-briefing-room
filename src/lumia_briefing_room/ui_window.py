@@ -216,14 +216,13 @@ def _std_stream(name: str, fd: int, mode: str):
 
 def _icon_file() -> Path | None:
     path = app_data_dir() / "app.ico"
-    if not path.exists():
-        try:
-            from lumia_briefing_room.icon import save_ico
+    try:
+        from lumia_briefing_room import icon
 
-            save_ico(path)
-        except Exception:
-            log.warning("창 아이콘을 만들지 못했다", exc_info=True)
-            return None
+        icon.save_ico(path)
+    except Exception:
+        log.warning("창 아이콘을 만들지 못했다", exc_info=True)
+        return path if path.exists() else None
     return path
 
 
