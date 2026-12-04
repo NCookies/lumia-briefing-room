@@ -20,10 +20,24 @@ async function jsonOrThrow<T>(res: Response, action: string): Promise<T> {
   return res.json()
 }
 
+export interface GameListResult {
+  games: GameSummary[]
+  /** 저장 폴더 드라이브가 빠져 있으면 그 폴더(목록이 비어 있는 이유). */
+  storageMissing: string | null
+}
+
 /** `q` 가 있으면 서버가 맞는 게임만 돌려주고 각 게임에 어디서 찾았는지(`match`)를 붙인다. */
-export async function getGames(source: 'steam' | 'vod' | 'all' = 'steam', q = ''): Promise<GameSummary[]> {
+export async function getGameList(source: 'steam' | 'vod' | 'all' = 'steam', q = ''): Promise<GameListResult> {
   const query = q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''
-  return (await jsonOrThrow<{ games: GameSummary[] }>(await fetch(`${BASE}?source=${source}${query}`), '게임 목록 불러오기')).games
+  const body = await jsonOrThrow<{ games: GameSummary[]; storageMissing?: string }>(
+    await fetch(`${BASE}?source=${source}${query}`),
+    '게임 목록 불러오기',
+  )
+  return { games: body.games, storageMissing: body.storageMissing ?? null }
+}
+
+export async function getGames(source: 'steam' | 'vod' | 'all' = 'steam', q = ''): Promise<GameSummary[]> {
+  return (await getGameList(source, q)).games
 }
 
 export class GameNotFoundError extends Error {}

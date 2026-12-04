@@ -27,6 +27,8 @@ from lumia_briefing_room.pipeline.library_fs import LibraryError
 from lumia_briefing_room.api.analysis_queue import enqueue, with_position
 from lumia_briefing_room.pipeline.reanalyze_clips import auto_saved_clip_ids, refresh_auto_clips
 from lumia_briefing_room.config import AUTO_ARCHIVE_FOLDER, Config, discover_ffmpeg, resolve_paths
+from lumia_briefing_room.pipeline.disk_alert import notify_storage
+from lumia_briefing_room.pipeline.storage_presence import missing_storage
 from lumia_briefing_room.pipeline import game_candidates as gcand
 from lumia_briefing_room.pipeline.clip_from_full import FullVideoMissing
 from lumia_briefing_room.pipeline.game_clip_save import save_and_mark
@@ -232,6 +234,9 @@ def register_game_routes(
         `q` 가 있으면 맞는 게임만 남기고 각 게임에 어디서 찾았는지(`match`)를 붙인다(검색 대상은 `game_match`)."""
         if source not in ("steam", "vod", "all"):
             raise HTTPException(400, "source 는 steam, vod, all 중 하나여야 합니다")
+        missing = notify_storage(missing_storage(current_config().paths))
+        if missing is not None:
+            return {"games": [], "storageMissing": str(missing)}
         if source in ("steam", "all"):
             migrate_once()
         if source in ("vod", "all"):

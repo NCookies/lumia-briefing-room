@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { dayAnchorId, dayId, visibleCollapsed } from '../dayFold'
 import { groupByDay } from '../gameDays'
 import type { GameSummary } from '../games'
-import { getGames, setGamePinned } from '../gamesApi'
+import { getGameList, setGamePinned } from '../gamesApi'
 import { trackStartup } from '../bootStartup'
 import { onlyDueGames } from '../cleanupPreview'
 import { formatAgo } from '../grouping'
@@ -68,6 +68,7 @@ export function GameList({
   onDeleteModeChange,
 }: Props) {
   const [games, setGames] = useState<GameSummary[] | null>(null)
+  const [storageMissing, setStorageMissing] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const open = nav.openKey
   const rememberScroll = useListScroll(open, active)
@@ -92,8 +93,12 @@ export function GameList({
   const queryRef = useRef('')
   const load = useCallback(() => {
     const seq = ++loadSeq.current
-    trackStartup('GAME_INDEX', getGames('steam', queryRef.current), (list) => String(list.length))
-      .then((list) => seq === loadSeq.current && setGames(list))
+    trackStartup('GAME_INDEX', getGameList('steam', queryRef.current), (list) => String(list.games.length))
+      .then((list) => {
+        if (seq !== loadSeq.current) return
+        setGames(list.games)
+        setStorageMissing(list.storageMissing)
+      })
       .catch((e: Error) => setError(e.message))
   }, [])
   const search = useSearch(active, load)
@@ -225,14 +230,22 @@ export function GameList({
       {(dueOnly || filtering) && games.length > 0 && shown.length === 0 && (
         <p className="py-10 text-center text-sm text-zinc-500">{dueOnly ? '삭제 예정인 게임이 없습니다.' : '필터에 맞는 게임이 없습니다.'}</p>
       )}
-      {games.length === 0 && search.searching && <p className="py-10 text-center text-sm text-zinc-500">검색에 맞는 게임이 없습니다.</p>}
-      {games.length === 0 && !search.searching && analysis && (
+      {games.length === 0 && !storageMissing && search.searching && <p className="py-10 text-center text-sm text-zinc-500">검색에 맞는 게임이 없습니다.</p>}
+      {games.length === 0 && storageMissing && (
+        <EmptyPanel tag="OFFLINE" title="풀영상 드라이브를 찾을 수 없습니다" testId="steam-storage-missing">
+          <p className="max-w-md break-all text-sm leading-relaxed text-zinc-400">
+            <code className="text-zinc-200">{storageMissing}</code> 에 연결할 수 없어 게임을 보여 줄 수 없습니다. 게임이 지워진 것이
+            아닙니다 — 외장 드라이브라면 연결한 뒤 이 탭을 다시 열어 주세요. 그동안 자동 정리는 멈춥니다.
+          </p>
+        </EmptyPanel>
+      )}
+      {games.length === 0 && !storageMissing && !search.searching && analysis && (
         <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 px-4 text-center" data-testid="steam-analyzing">
           <LoadPanel title={analysis.title} label={analysis.label} fraction={analysis.fraction} detail={analysis.detail} />
           <p className="text-xs text-zinc-500">{analysis.hint}</p>
         </div>
       )}
-      {games.length === 0 && !search.searching && !analysis && (
+      {games.length === 0 && !storageMissing && !search.searching && !analysis && (
         <EmptyPanel tag="STANDBY" title="아직 처리한 게임이 없습니다" testId="steam-empty">
           <p className="max-w-md text-sm leading-relaxed text-zinc-400">
             게임을 한 판 마치면 전체 영상과 교전 후보가 여기에 쌓입니다. 이미 녹화해 둔 게임은 위쪽 "과거 녹화 분석"으로 가져올 수 있습니다.

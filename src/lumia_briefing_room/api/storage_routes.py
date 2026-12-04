@@ -13,6 +13,7 @@ from lumia_briefing_room import activity
 from lumia_briefing_room.config import Config, PathsConfig, resolve_paths, suggested_root, uses_legacy_layout
 from lumia_briefing_room.disk_identity import same_disk
 from lumia_briefing_room.pipeline.disk_space import GB, free_bytes_at
+from lumia_briefing_room.pipeline.storage_presence import missing_storage
 from lumia_briefing_room.pipeline.storage_migrate import (
     StorageMoveError,
     execute_storage_move,
@@ -91,6 +92,11 @@ def register_storage_routes(
         if move_job["state"] == "running" or activity.registry.snapshot() or app.state.analysis_queue.busy():
             raise HTTPException(409, "다른 작업을 하는 중에는 저장 위치를 바꿀 수 없습니다. 끝난 뒤 다시 시도하세요")
         cfg = current_config()
+        missing = missing_storage(cfg.paths)
+        if missing is not None:
+            raise HTTPException(
+                409, f"지금 저장 폴더({missing})가 있는 드라이브를 찾을 수 없어 옮길 수 없습니다. 드라이브를 연결한 뒤 다시 시도하세요",
+            )
         old = resolve_paths(cfg.paths)
         target = PathsConfig(root=Path(raw_root), full_videos=Path(raw_full) if raw_full else None)
         try:
