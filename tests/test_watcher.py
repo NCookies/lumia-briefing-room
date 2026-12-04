@@ -514,3 +514,48 @@ def test_match_key_stays_on_loading_time_so_old_history_still_matches():
     loading = datetime(2026, 1, 1, 0, 1, 20, tzinfo=UTC)
     widened = MatchBoundary(loading - timedelta(seconds=80), loading + timedelta(minutes=20), loading_utc=loading)
     assert match_key(widened) == loading.isoformat()
+
+
+def _disk_full(*args, **kwargs):
+    import errno
+
+    raise OSError(errno.ENOSPC, "No space left on device")
+
+
+def test_run_polling_survives_a_full_disk_when_saving_what_it_processed(tmp_path, monkeypatch):
+    """처리 이력을 못 써도(작업 폴더 디스크가 꽉 참) 감시가 죽지 않고, 같은 판을 이번 실행에서 다시 처리하지 않는다."""
+    _make_session_dir(tmp_path, 1049590, datetime(2026, 9, 19, 12, 0, tzinfo=UTC))
+    monkeypatch.setattr(ProcessedState, "save", _disk_full)
+    calls = []
+
+    state = _polling(
+        tmp_path, lambda: [_match(5, 25), _match(30, 50)], process=lambda d, m, r: calls.append(m.start_utc.minute),
+        now=lambda: datetime(2026, 9, 19, 14, 0, tzinfo=UTC), stops=4,
+    )
+
+    assert calls == [5, 30]
+    assert match_key(_match(5, 25)) in state.processed_keys
+
+
+def test_run_polling_survives_a_full_disk_when_recording_a_failure_or_success(tmp_path):
+    from lumia_briefing_room.pipeline.watcher import run_polling
+
+    _make_session_dir(tmp_path, 1049590, datetime(2026, 9, 19, 12, 0, tzinfo=UTC))
+    tries = []
+
+    def process(d, m, r):
+        tries.append(m.start_utc.minute)
+        if m.start_utc.minute == 5:
+            raise RuntimeError("ffmpeg 실패")
+
+    state = run_polling(
+        read_matches=lambda: [_match(5, 25), _match(30, 50)], state=ProcessedState(frozenset()),
+        state_path=tmp_path / "state.json", recording_root=tmp_path, now=lambda: datetime(2026, 9, 19, 14, 0, tzinfo=UTC),
+        delay_sec=5.0, rescue_threshold_min=20.0, buffer_minutes=120.0, process=process, poll_interval_sec=1.0,
+        sleep=lambda s: None, max_failures=2,
+        should_stop=(lambda calls={"n": 0}: (calls.__setitem__("n", calls["n"] + 1), calls["n"] > 6)[1]),
+        on_failure=_disk_full, on_success=_disk_full,
+    )
+
+    assert tries.count(5) == 2 and tries.count(30) == 1
+    assert match_key(_match(30, 50)) in state.processed_keys

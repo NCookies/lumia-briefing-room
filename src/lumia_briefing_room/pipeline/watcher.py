@@ -189,6 +189,15 @@ def rescue_copy(
 ProcessCallback = Callable[[Path, MatchBoundary, bool], None]
 
 
+def _keep_watching(what: str, fn: Callable, *args) -> None:
+    """기록 쓰기가 실패해도(디스크가 꽉 참 등) 감시 스레드는 죽지 않는다 - 죽으면 그 뒤 게임이 아무 표시 없이 처리되지 않는다.
+    처리 이력은 메모리에 남아 이번 실행에서는 같은 판을 다시 처리하지 않는다."""
+    try:
+        fn(*args)
+    except OSError:
+        log.exception("감시 %s 실패 - 감시는 계속한다", what)
+
+
 def run_polling(
     *,
     read_matches: Callable[[], list[MatchBoundary]],
@@ -248,12 +257,12 @@ def run_polling(
                 failures[key] = failures.get(key, 0) + 1
                 log.exception("매치 %s 처리 실패 (%d/%d)", key, failures[key], max_failures)
                 if on_failure is not None:
-                    on_failure(key, m, exc)
+                    _keep_watching("실패 기록", on_failure, key, m, exc)
             else:
                 state = state.with_added(key)
-                state.save(state_path)
+                _keep_watching("처리 이력 저장", state.save, state_path)
                 if on_success is not None:
-                    on_success(key)
+                    _keep_watching("성공 기록", on_success, key)
             ran = True
             break
         if ran:

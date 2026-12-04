@@ -21,7 +21,7 @@ Player.log 폴링 ─ 경기 경계(GAME→LOBBY) ─▶ 녹화 세션 결정(�
 - **줄 단위 tail 이 아니라 주기적 폴링**이다. `watch.pollIntervalMs`(1초)마다 `Player.log`·`Player-prev.log` 를 통째로 다시 읽어, 끝난 지 `watch.delaySec`(5초, `.tmp` 확정 대기)이 지난 **처리 이력에 없는** 경기를 **오래된 것부터** 처리한다.
   - tail 방식은 두 번 경기를 놓쳤다: 처음 연 로그 핸들을 쥐고 있어 게임 재실행 뒤 새 로그를 못 봄, 밀린 경기 처리 중 시작된 경기의 시작 줄을 못 봄.
 - 처리 이력(`processed_matches.json`, 임시 폴더)이 중복을 막는다. 세션이 없는 경기는 건너뛴다.
-- 예외로 실패한 경기는 **3번까지** 재시도(메모리 카운터, 감시 스레드는 죽지 않음). 실패 사실과 원인은 `pipeline/watch_failures.py::WatchFailureTracker` 가 JSON 에 영속화해 화면 상단 빨간 배너로 보이고, "계속하기"(`POST /api/watch/failures/{key}/retry`)는 횟수 제한과 무관하게 다음 폴링에서 다시 시도한다. ffmpeg 디스크 부족은 `pipeline/ffmpeg_errors.py` 가 "저장 공간이 부족해…"로 번역한다(VOD 분석 오류 문구도 같은 판별기).
+- 예외로 실패한 경기는 **3번까지** 재시도(메모리 카운터, 감시 스레드는 죽지 않음). 처리 이력·실패/성공 기록을 쓰다 `OSError`(디스크가 꽉 참 등)가 나도 감시는 계속하고 이력은 메모리에 남아 이번 실행에서 같은 판을 다시 처리하지 않는다(`_keep_watching` — 전에는 그 예외가 감시 스레드를 끝내, 트레이는 "감시 중" 인데 그 뒤 게임이 아무 표시 없이 처리되지 않았다). 실패 사실과 원인은 `pipeline/watch_failures.py::WatchFailureTracker` 가 JSON 에 영속화해 화면 상단 빨간 배너로 보이고, "계속하기"(`POST /api/watch/failures/{key}/retry`)는 횟수 제한과 무관하게 다음 폴링에서 다시 시도한다. ffmpeg 디스크 부족은 `pipeline/ffmpeg_errors.py` 가 "저장 공간이 부족해…"로 번역한다(VOD 분석 오류 문구도 같은 판별기).
 - 감시 정지/재개는 트레이 토글이 실제로 스레드를 멈추고 다시 띄운다(`cli/app.py::make_watch_controller`).
 - 녹화 폴더를 못 찾으면 10초마다 재시도(첫 실행에서 감시 스레드가 죽던 문제).
 - 녹화 폴더 결정 순서: `--recording-root` → `paths.steamRecording` → `localconfig.vdf` 자동 탐지.
