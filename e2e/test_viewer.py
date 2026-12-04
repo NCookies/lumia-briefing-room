@@ -98,6 +98,9 @@ def test_V06_archive_a_candidate_into_a_category(go, page, world, server, shot):
     shot("archive_popup")
     popup.get_by_text("보관함").first.click()
     expect(first.get_by_text("보관됨")).to_be_visible(timeout=20000)
+    expect(page.locator('[data-testid^="bar-cand-"][data-archived]')).to_have_count(1)
+    expect(page.get_by_test_id(f"bar-cand-{first.get_attribute('data-cand')}")).to_have_attribute("data-archived", "true")
+    shot("bar_archived")
     clips = list((world.root / "clips" / "보관함").glob("*.mp4"))
     assert len(clips) == 1, "보관함 폴더에 클립 영상이 생겨야 한다"
     expect(page.get_by_text("후보 3개")).to_be_visible()

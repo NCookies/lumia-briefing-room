@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { MARKER_LABEL, candidateTitle, dragRange, effectiveRange, formatClock, isDismissed, type Candidate, type DragKind, type Marker } from '../games'
+import { MARKER_LABEL, candidateTitle, dragRange, effectiveRange, formatClock, isDismissed, isSaved, type Candidate, type DragKind, type Marker } from '../games'
+import { rowState } from '../archive'
+import { BookmarkFilledIcon } from './ViewerIcons'
 import { barPct, candidateAtTime, panView, rangeModified, tickStep, timeFromBar, type View } from '../playerBar'
 
 const MARKER_COLOR: Record<string, string> = {
@@ -8,6 +10,10 @@ const MARKER_COLOR: Record<string, string> = {
   death: 'bg-rose-500',
   teammate_death: 'bg-orange-400',
 }
+
+const MIN_BADGE_WIDTH_PCT = 0.8
+
+const isArchived = (c: Candidate) => rowState(isSaved(c), c.user.archived === true, false).bookmark === 'archived'
 
 interface HandleDrag {
   kind: DragKind
@@ -113,6 +119,7 @@ export function ViewerBar({ duration, view, time, cands, selectedId, markers, ov
   for (let t = Math.ceil(view[0] / step) * step; t <= view[1]; t += step) ticks.push(t)
 
   const hovered = hover === null ? null : candidateAtTime(cands, hover, duration)
+  const hoveredArchived = !!hovered && isArchived(hovered)
   const pinVisible = time >= view[0] && time <= view[1]
 
   return (
@@ -141,20 +148,30 @@ export function ViewerBar({ duration, view, time, cands, selectedId, markers, ov
           const active = selectedId === c.id
           const dismissed = isDismissed(c)
           const modified = rangeModified({ ...c, user: { ...c.user, start: s, end: e } }, duration)
+          const archived = !dismissed && isArchived(c)
           const left = barPct(s, view)
+          const width = Math.max(0.3, barPct(e, view) - left)
           return (
             <div
               key={c.id}
               data-testid={`bar-cand-${c.id}`}
+              data-archived={archived || undefined}
               className={`absolute inset-y-0 border-x-2 border-dashed ${
                 dismissed
                   ? 'border-zinc-400 bg-zinc-500/30'
                   : modified
                     ? 'border-orange-400 bg-orange-500/60'
-                    : 'border-yellow-300 bg-yellow-300/30'
+                    : archived
+                      ? 'border-emerald-300 bg-emerald-400/60'
+                      : 'border-yellow-300 bg-yellow-300/30'
               } ${active ? 'border-y border-y-white' : ''}`}
-              style={{ left: `${left}%`, width: `${Math.max(0.3, barPct(e, view) - left)}%` }}
+              style={{ left: `${left}%`, width: `${width}%` }}
             >
+              {archived && width >= MIN_BADGE_WIDTH_PCT && (
+                <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-emerald-50 drop-shadow">
+                  <BookmarkFilledIcon size={12} />
+                </span>
+              )}
               {active && s >= view[0] && (
                 <span
                   data-testid="handle-start"
@@ -203,6 +220,7 @@ export function ViewerBar({ duration, view, time, cands, selectedId, markers, ov
         >
           {formatClock(hover)}
           {hovered && ` · ${candidateTitle(hovered)}`}
+          {hoveredArchived && ' · 보관됨'}
         </span>
       )}
     </div>

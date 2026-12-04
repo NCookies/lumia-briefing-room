@@ -35,11 +35,11 @@ export const EditIcon = () => svg(<path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75
 export const FullscreenIcon = () => svg(<path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z" />)
 export const ExitFullscreenIcon = () => svg(<path d="M8 4h2v6H4V8h4zM14 4h2v4h4v2h-6zM4 14h6v6H8v-4H4zM14 14h6v2h-4v4h-2z" />)
 
-const bookmark = (filled: boolean) => (
+const bookmark = (filled: boolean, size = 16) => (
   <svg
     viewBox="0 0 24 24"
-    width="16"
-    height="16"
+    width={size}
+    height={size}
     fill={filled ? 'currentColor' : 'none'}
     stroke="currentColor"
     strokeWidth="2"
@@ -51,7 +51,7 @@ const bookmark = (filled: boolean) => (
   </svg>
 )
 export const BookmarkIcon = () => bookmark(false)
-export const BookmarkFilledIcon = () => bookmark(true)
+export const BookmarkFilledIcon = ({ size }: { size?: number } = {}) => bookmark(true, size)
 
 const seekSvg = (seconds: number, mirror: boolean) => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="inline-block align-middle">
